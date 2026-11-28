@@ -5,23 +5,26 @@ import {
   ClipboardPaste,
   FileUp,
   Film,
+  Info,
   Link2,
   Loader2,
   Play,
   Plus,
   Search,
   Sparkles,
+  Star,
   Trash2,
   X,
 } from "lucide-react";
 import { BUILTIN_VOD_MOVIES } from "@/data/vodMovies";
+import { TMDB_MOVIE_GENRES } from "@/lib/genres";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
+import { useTmdbCatalog } from "@/hooks/useTmdbCatalog";
 import { VodPlayerModal } from "@/components/vod/VodPlayerModal";
+import { MovieDetailModal } from "@/components/vod/MovieDetailModal";
 import { parseM3U } from "@/lib/m3uParser";
 import { buildProxyUrl } from "@/lib/proxyUtils";
 import type { Movie, VodProgressMap } from "@/types/vod";
-
-const PAGE_SIZE = 36;
 
 const LIVE_TV_GROUPS = new Set([
   "Noticias",
@@ -36,25 +39,25 @@ const LIVE_TV_GROUPS = new Set([
 const LIVE_CHANNEL_NAME_REGEX =
   /\b(tv\s?p[uú]blica|telefe|el trece|am[eé]rica tv|canal \d+|c5n|tn\b|ln\+|a24|cr[oó]nica|radio |fm\b|espn|fox sports|tnt sports|dsports|tyc sports|deportv|news|noticias|live tv|24\/7)\b/i;
 
-function isVodMovieEntry(ch: { name: string; url: string; group: string; isRadio?: boolean }): boolean {
+function isVodMovieEntry(ch: {
+  name: string;
+  url: string;
+  group: string;
+  isRadio?: boolean;
+}): boolean {
   if (ch.isRadio) return false;
-
   const lowerUrl = ch.url.toLowerCase();
-  // Definite VOD file extensions or VOD path segments
   if (
     /\.(mp4|mkv|webm|m4v|mov|avi)(\?|$)/i.test(lowerUrl) ||
     /\/(movie|movies|vod|peliculas|pelicula|film|cinema)\//i.test(lowerUrl)
   ) {
     return true;
   }
-
-  // Exclude obvious live TV groups or live TV station names
   if (LIVE_TV_GROUPS.has(ch.group)) return false;
   if (LIVE_CHANNEL_NAME_REGEX.test(ch.name)) return false;
 
-  // Allow HLS streams only if explicitly categorized as Movies/Cinema/VOD
   const lowerGroup = ch.group.toLowerCase();
-  if (
+  return (
     lowerGroup.includes("cine") ||
     lowerGroup.includes("pel") ||
     lowerGroup.includes("movie") ||
@@ -62,11 +65,7 @@ function isVodMovieEntry(ch: { name: string; url: string; group: string; isRadio
     lowerGroup.includes("estreno") ||
     lowerGroup.includes("terror") ||
     lowerGroup.includes("acci")
-  ) {
-    return true;
-  }
-
-  return false;
+  );
 }
 
 export function MoviesSection() {
@@ -79,10 +78,12 @@ export function MoviesSection() {
     {}
   );
 
-  const [selectedGenre, setSelectedGenre] = useState("Todas");
+  const [selectedGenreId, setSelectedGenreId] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [activeMovie, setActiveMovie] = useState<Movie | null>(null);
+  const [detailMovie, setDetailMovie] = useState<Movie | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+
   const [addOpen, setAddOpen] = useState(false);
   const [modalTab, setModalTab] = useState<"single" | "m3u">("single");
 
@@ -99,30 +100,54 @@ export function MoviesSection() {
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
 
-  const allMovies = useMemo(
-    () => [...customMovies, ...BUILTIN_VOD_MOVIES],
-    [customMovies]
-  );
+  const {
+    movies: tmdbMovies,
+    loading: tmdbLoading,
+    loadingMore,
+    hasMore,
+    configured: tmdbConfigured,
+    loadMore,
+    loadMovieDetail,
+  } = useTmdbCatalog(selectedGenreId, searchQuery);
 
-  const genres = useMemo(() => {
-    const set = new Set<string>(["Todas"]);
-    for (const m of allMovies) set.add(m.genre);
-    return Array.from(set);
-  }, [allMovies]);
-
-  const filteredMovies = useMemo(() => {
+  // Merge user custom movies first, then TMDB catalog (or built-in open movies fallback when TMDB key isn't set)
+  const displayedMovies = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return allMovies.filter((m) => {
-      if (selectedGenre !== "Todas" && m.genre !== selectedGenre) return false;
-      if (!q) return true;
-      return (
-        m.title.toLowerCase().includes(q) || m.genre.toLowerCase().includes(q)
-      );
-    });
-  }, [allMovies, selectedGenre, searchQuery]);
+    const selectedGenreName =
+      selectedGenreId !== null
+        ? TMDB_MOVIE_GENRES.find((g) => g.id === selectedGenreId)?.name
+        : null;
 
-  const visibleMovies = filteredMovies.slice(0, visibleCount);
-  const hasMore = filteredMovies.length > visibleCount;
+    const matchingCustom = customMovies.filter((m) => {
+      if (selectedGenreName && m.genre.toLowerCase() !== selectedGenreName.toLowerCase()) {
+        return false;
+      }
+      if (!q) return true;
+      return m.title.toLowerCase().includes(q) || m.genre.toLowerCase().includes(q);
+    });
+
+    if (tmdbConfigured) {
+      const customByTmdbId = new Map(
+        customMovies
+          .filter((c) => c.tmdbId)
+          .map((c) => [c.tmdbId as number, c])
+      );
+      const tmdbWithUserStreams = tmdbMovies
+        .filter((m) => !m.tmdbId || !customByTmdbId.has(m.tmdbId))
+        .map((m) => m);
+      return [...matchingCustom, ...tmdbWithUserStreams];
+    }
+
+    const matchingBuiltin = BUILTIN_VOD_MOVIES.filter((m) => {
+      if (selectedGenreName && m.genre.toLowerCase() !== selectedGenreName.toLowerCase()) {
+        return false;
+      }
+      if (!q) return true;
+      return m.title.toLowerCase().includes(q) || m.genre.toLowerCase().includes(q);
+    });
+
+    return [...matchingCustom, ...matchingBuiltin];
+  }, [customMovies, tmdbMovies, tmdbConfigured, searchQuery, selectedGenreId]);
 
   const handleSaveProgress = (
     movieId: string,
@@ -133,6 +158,41 @@ export function MoviesSection() {
       ...prev,
       [movieId]: { currentTime, duration, updatedAt: Date.now() },
     }));
+  };
+
+  const handleCardClick = async (movie: Movie) => {
+    // If it's a direct custom/demo movie with a streamUrl and no TMDB id, play immediately
+    if (movie.streamUrl && !movie.tmdbId) {
+      setActiveMovie(movie);
+      return;
+    }
+
+    // Open rich TMDB detail modal and fetch full metadata + trailer + watch providers (AR)
+    setDetailMovie(movie);
+    if (movie.tmdbId) {
+      setLoadingDetail(true);
+      try {
+        const enriched = await loadMovieDetail(movie);
+        setDetailMovie((prev) => (prev?.id === movie.id ? enriched : prev));
+      } finally {
+        setLoadingDetail(false);
+      }
+    }
+  };
+
+  const handleAttachUserStream = (movie: Movie, url: string) => {
+    const updated: Movie = {
+      ...movie,
+      streamUrl: url,
+      streamType: url.toLowerCase().includes(".m3u8") ? "hls" : "mp4",
+      isCustom: true,
+    };
+    setCustomMovies((prev) => {
+      const filtered = prev.filter((m) => m.id !== updated.id);
+      return [updated, ...filtered];
+    });
+    setDetailMovie(null);
+    setActiveMovie(updated);
   };
 
   const handleAddMovie = (e: React.FormEvent) => {
@@ -248,11 +308,11 @@ export function MoviesSection() {
             </h1>
             <span className="inline-flex items-center gap-1 rounded-full border border-cyan-500/40 bg-cyan-500/15 px-2.5 py-0.5 text-[11px] font-bold text-cyan-300">
               <Sparkles className="h-3 w-3" />
-              Hasta 2K / 4K · 60fps
+              {tmdbConfigured ? "Catálogo TMDB · 2K/4K 60fps" : "Hasta 2K / 4K · 60fps"}
             </span>
           </div>
           <p className="mt-1 text-xs text-slate-400">
-            Reproductor VOD con calidad hasta 4K/2K 60fps, subtítulos .SRT/.VTT, control de velocidad y continuación automática.
+            Tendencias, búsqueda, tráilers oficiales, dónde ver en Argentina y reproductor VOD propio con subtítulos .SRT/.VTT.
           </p>
         </div>
 
@@ -262,10 +322,7 @@ export function MoviesSection() {
             <input
               type="text"
               value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setVisibleCount(PAGE_SIZE);
-              }}
+              onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Buscar película..."
               className="rounded-xl border border-slate-800 bg-[#0d1321] py-2 pl-8 pr-3 text-xs text-slate-100 placeholder-slate-500 focus:border-cyan-400/60 focus:outline-none"
             />
@@ -297,125 +354,178 @@ export function MoviesSection() {
         </div>
       </div>
 
+      {/* Notice if TMDB_API_KEY is not configured yet */}
+      {!tmdbConfigured && (
+        <div className="mb-5 flex items-start gap-2.5 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-3 text-xs text-cyan-100">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-cyan-400" />
+          <p>
+            Mostrando películas abiertas de respaldo. Para activar la cartelera completa de{" "}
+            <strong>TMDB</strong> (tendencias, géneros, tráilers y «Dónde ver en Argentina»), agregá{" "}
+            <code className="rounded bg-slate-900/80 px-1.5 py-0.5 text-cyan-300">TMDB_API_KEY</code> en{" "}
+            <code className="rounded bg-slate-900/80 px-1.5 py-0.5 text-cyan-300">.env.local</code> o en las variables de entorno de Vercel.
+          </p>
+        </div>
+      )}
+
       {/* Genre Pills */}
       <div className="mb-6 flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-        {genres.map((g) => (
+        <button
+          type="button"
+          onClick={() => setSelectedGenreId(null)}
+          className={`shrink-0 rounded-full border px-4 py-1.5 text-xs font-semibold transition-all ${
+            selectedGenreId === null
+              ? "border-cyan-400/60 bg-cyan-500/15 text-cyan-300 shadow-[0_0_14px_rgba(0,216,255,0.2)]"
+              : "border-slate-800 bg-[#0d1321] text-slate-300 hover:border-slate-700 hover:text-white"
+          }`}
+        >
+          Tendencias
+        </button>
+        {TMDB_MOVIE_GENRES.map((g) => (
           <button
-            key={g}
+            key={g.id}
             type="button"
-            onClick={() => {
-              setSelectedGenre(g);
-              setVisibleCount(PAGE_SIZE);
-            }}
+            onClick={() => setSelectedGenreId(g.id)}
             className={`shrink-0 rounded-full border px-4 py-1.5 text-xs font-semibold transition-all ${
-              selectedGenre === g
+              selectedGenreId === g.id
                 ? "border-cyan-400/60 bg-cyan-500/15 text-cyan-300 shadow-[0_0_14px_rgba(0,216,255,0.2)]"
                 : "border-slate-800 bg-[#0d1321] text-slate-300 hover:border-slate-700 hover:text-white"
             }`}
           >
-            {g}
+            {g.name}
           </button>
         ))}
       </div>
 
-      {/* Poster Grid */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-        {visibleMovies.map((movie) => {
-          const prog = progressMap[movie.id];
-          const pct =
-            prog && prog.duration > 0
-              ? Math.min(100, Math.round((prog.currentTime / prog.duration) * 100))
-              : 0;
-
-          return (
+      {/* Loading Skeletons */}
+      {tmdbLoading && displayedMovies.length === 0 ? (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+          {Array.from({ length: 12 }).map((_, i) => (
             <div
-              key={movie.id}
-              role="button"
-              tabIndex={0}
-              onClick={() => setActiveMovie(movie)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  setActiveMovie(movie);
-                }
-              }}
-              className="group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-800/90 bg-[#0d1321] transition-all duration-300 hover:-translate-y-1.5 hover:border-cyan-400/60 hover:shadow-[0_16px_36px_-10px_rgba(0,216,255,0.28)]"
+              key={i}
+              className="overflow-hidden rounded-2xl border border-slate-800/70 bg-[#0d1321]"
             >
-              <div className="relative aspect-[2/3] w-full overflow-hidden bg-[#070b14]">
-                <img
-                  src={movie.poster}
-                  alt={movie.title}
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                />
-
-                <span className="absolute left-2.5 top-2.5 rounded-lg border border-cyan-400/40 bg-slate-950/85 px-2 py-0.5 text-[10px] font-extrabold text-cyan-300 backdrop-blur-md">
-                  {movie.resolution}
-                </span>
-
-                {movie.isCustom && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setCustomMovies((prev) => prev.filter((m) => m.id !== movie.id));
-                    }}
-                    title="Eliminar película"
-                    className="absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-slate-950/80 text-slate-400 hover:bg-red-500/20 hover:text-red-400"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                )}
-
-                <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-t from-slate-950/90 via-slate-950/20 to-transparent opacity-0 transition-opacity duration-200 group-hover:opacity-100">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-cyan-400 text-slate-950 shadow-[0_0_28px_rgba(0,216,255,0.65)]">
-                    <Play className="ml-0.5 h-6 w-6 fill-slate-950" />
-                  </div>
-                </div>
-
-                {pct > 2 && (
-                  <div className="absolute inset-x-0 bottom-0 h-1.5 bg-slate-900/90">
-                    <div
-                      className="h-full bg-cyan-400"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                )}
-              </div>
-
-              <div className="flex flex-1 flex-col justify-between p-3">
-                <div>
-                  <h3 className="line-clamp-1 text-sm font-bold text-white group-hover:text-cyan-300">
-                    {movie.title}
-                  </h3>
-                  <p className="mt-1 line-clamp-2 text-[11px] text-slate-400">
-                    {movie.synopsis}
-                  </p>
-                </div>
-                <div className="mt-2 flex items-center justify-between text-[10px] font-semibold text-slate-500">
-                  <span className="truncate">{movie.genre}</span>
-                  <span className="shrink-0">
-                    {movie.year} · {movie.duration}
-                  </span>
-                </div>
+              <div className="aspect-[2/3] animate-pulse bg-slate-800/60" />
+              <div className="space-y-2 p-3">
+                <div className="h-4 w-3/4 animate-pulse rounded bg-slate-800/80" />
+                <div className="h-3 w-1/2 animate-pulse rounded bg-slate-800/50" />
               </div>
             </div>
-          );
-        })}
-      </div>
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+          {displayedMovies.map((movie) => {
+            const prog = progressMap[movie.id];
+            const pct =
+              prog && prog.duration > 0
+                ? Math.min(100, Math.round((prog.currentTime / prog.duration) * 100))
+                : 0;
 
-      {hasMore && (
+            return (
+              <div
+                key={movie.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => handleCardClick(movie)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    handleCardClick(movie);
+                  }
+                }}
+                className="group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-800/90 bg-[#0d1321] transition-all duration-300 hover:-translate-y-1.5 hover:border-cyan-400/60 hover:shadow-[0_16px_36px_-10px_rgba(0,216,255,0.28)]"
+              >
+                <div className="relative aspect-[2/3] w-full overflow-hidden bg-[#070b14]">
+                  <img
+                    src={movie.poster}
+                    alt={movie.title}
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+
+                  <span className="absolute left-2.5 top-2.5 rounded-lg border border-cyan-400/40 bg-slate-950/85 px-2 py-0.5 text-[10px] font-extrabold text-cyan-300 backdrop-blur-md">
+                    {movie.streamUrl ? movie.resolution : "TMDB"}
+                  </span>
+
+                  {movie.rating !== undefined && movie.rating > 0 && (
+                    <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-0.5 rounded-lg bg-slate-950/85 px-1.5 py-0.5 text-[10px] font-bold text-amber-300 backdrop-blur-md">
+                      <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
+                      {movie.rating}
+                    </span>
+                  )}
+
+                  {movie.isCustom && !movie.tmdbId && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setCustomMovies((prev) => prev.filter((m) => m.id !== movie.id));
+                      }}
+                      title="Eliminar película"
+                      className="absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-slate-950/80 text-slate-400 hover:bg-red-500/20 hover:text-red-400"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+
+                  <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-t from-slate-950/90 via-slate-950/20 to-transparent opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-cyan-400 text-slate-950 shadow-[0_0_28px_rgba(0,216,255,0.65)]">
+                      <Play className="ml-0.5 h-6 w-6 fill-slate-950" />
+                    </div>
+                  </div>
+
+                  {pct > 2 && (
+                    <div className="absolute inset-x-0 bottom-0 h-1.5 bg-slate-900/90">
+                      <div className="h-full bg-cyan-400" style={{ width: `${pct}%` }} />
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex flex-1 flex-col justify-between p-3">
+                  <div>
+                    <h3 className="line-clamp-1 text-sm font-bold text-white group-hover:text-cyan-300">
+                      {movie.title}
+                    </h3>
+                    <p className="mt-1 line-clamp-2 text-[11px] text-slate-400">
+                      {movie.synopsis}
+                    </p>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between text-[10px] font-semibold text-slate-500">
+                    <span className="truncate">{movie.genre}</span>
+                    <span className="shrink-0">{movie.year}</span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Load More TMDB Pagination */}
+      {tmdbConfigured && hasMore && (
         <div className="mt-8 flex justify-center">
           <button
             type="button"
-            onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
-            className="rounded-xl border border-cyan-500/40 bg-cyan-500/10 px-6 py-2.5 text-sm font-bold text-cyan-300 hover:bg-cyan-500/20"
+            disabled={loadingMore}
+            onClick={loadMore}
+            className="flex items-center gap-2 rounded-xl border border-cyan-500/40 bg-cyan-500/10 px-6 py-2.5 text-sm font-bold text-cyan-300 hover:bg-cyan-500/20 disabled:opacity-50"
           >
-            Cargar más películas ({filteredMovies.length - visibleCount} restantes)
+            {loadingMore && <Loader2 className="h-4 w-4 animate-spin" />}
+            <span>Cargar más películas</span>
           </button>
         </div>
       )}
+
+      {/* Mandatory TMDB Attribution Footer */}
+      <footer className="mt-10 flex flex-col items-center justify-center gap-2 border-t border-slate-800/80 pt-6 text-center text-[11px] text-slate-500 sm:flex-row sm:gap-3">
+        <span className="rounded-md bg-[#01b4e4]/15 px-2 py-0.5 font-extrabold tracking-wider text-[#01b4e4]">
+          TMDB
+        </span>
+        <span>
+          This product uses the TMDB API but is not endorsed or certified by TMDB.
+        </span>
+      </footer>
 
       {/* Add Movie or Import M3U Modal */}
       {addOpen && (
@@ -553,7 +663,7 @@ export function MoviesSection() {
                     rows={4}
                     value={m3uText}
                     onChange={(e) => setM3uText(e.target.value)}
-                    placeholder={"O pegá acá un bloque #EXTM3U de películas..."}
+                    placeholder="O pegá acá un bloque #EXTM3U de películas..."
                     className="w-full rounded-xl border border-slate-800 bg-[#060911] p-2.5 font-mono text-[11px] text-slate-200 placeholder-slate-500 focus:border-cyan-400/60 focus:outline-none"
                   />
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -598,6 +708,17 @@ export function MoviesSection() {
           </div>
         </div>
       )}
+
+      <MovieDetailModal
+        movie={detailMovie}
+        loadingDetail={loadingDetail}
+        onClose={() => setDetailMovie(null)}
+        onPlayStream={(m) => {
+          setDetailMovie(null);
+          setActiveMovie(m);
+        }}
+        onAttachUserStream={handleAttachUserStream}
+      />
 
       <VodPlayerModal
         movie={activeMovie}
