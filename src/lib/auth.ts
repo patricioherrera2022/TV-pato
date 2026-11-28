@@ -22,8 +22,12 @@ const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
 const SESSION_SECRET =
   process.env.TVPATO_AUTH_SECRET || "tv-pato-local-secret-key-change-in-prod-2026";
 
-const DATA_DIR = path.join(process.cwd(), "data");
+const DATA_DIR =
+  process.env.VERCEL === "1"
+    ? path.join("/tmp", "tvpato-data")
+    : path.join(process.cwd(), "data");
 const USERS_FILE = path.join(DATA_DIR, "users.json");
+let memoryUsersCache: StoredUser[] | null = null;
 
 export function hashPassword(password: string, salt?: string): { hash: string; salt: string } {
   const actualSalt = salt || crypto.randomBytes(16).toString("hex");
@@ -39,10 +43,14 @@ export function verifyPassword(password: string, storedHash: string, salt: strin
 }
 
 async function ensureDefaultUsers(): Promise<StoredUser[]> {
+  if (memoryUsersCache && memoryUsersCache.length > 0) {
+    return memoryUsersCache;
+  }
   try {
     const raw = await readFile(USERS_FILE, "utf-8");
     const parsed = JSON.parse(raw) as StoredUser[];
     if (Array.isArray(parsed) && parsed.length > 0) {
+      memoryUsersCache = parsed;
       return parsed;
     }
   } catch {
@@ -61,8 +69,13 @@ async function ensureDefaultUsers(): Promise<StoredUser[]> {
     },
   ];
 
-  await mkdir(DATA_DIR, { recursive: true });
-  await writeFile(USERS_FILE, JSON.stringify(defaultUsers, null, 2), "utf-8");
+  memoryUsersCache = defaultUsers;
+  try {
+    await mkdir(DATA_DIR, { recursive: true });
+    await writeFile(USERS_FILE, JSON.stringify(defaultUsers, null, 2), "utf-8");
+  } catch {
+    // Ignore read-only filesystem errors on serverless hosts
+  }
   return defaultUsers;
 }
 
@@ -71,8 +84,13 @@ export async function getUsers(): Promise<StoredUser[]> {
 }
 
 export async function saveUsers(users: StoredUser[]): Promise<void> {
-  await mkdir(DATA_DIR, { recursive: true });
-  await writeFile(USERS_FILE, JSON.stringify(users, null, 2), "utf-8");
+  memoryUsersCache = users;
+  try {
+    await mkdir(DATA_DIR, { recursive: true });
+    await writeFile(USERS_FILE, JSON.stringify(users, null, 2), "utf-8");
+  } catch {
+    // Ignore read-only filesystem errors on serverless hosts
+  }
 }
 
 export function toPublicUser(user: StoredUser): PublicUser {

@@ -6,7 +6,7 @@ node_modules/
 out/
 
 # Local runtime data & secrets
-data/
+/data/
 .env
 .env*.local
 
