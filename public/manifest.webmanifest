@@ -13,6 +13,13 @@
   "background_color": "#060911",
   "theme_color": "#060911",
   "prefer_related_applications": false,
+  "related_applications": [],
+  "launch_handler": {
+    "client_mode": ["navigate-existing", "auto"]
+  },
+  "scope_extensions": [
+    { "origin": "https://patotvvv-lyart.vercel.app" }
+  ],
   "categories": ["entertainment", "news", "sports", "lifestyle"],
   "icons": [
     {

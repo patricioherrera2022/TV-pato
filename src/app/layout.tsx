@@ -45,6 +45,13 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="es" className="dark">
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(function(){});});}`,
+          }}
+        />
+      </head>
       <body className={`${jakarta.className} bg-[#060911] text-slate-100 antialiased`}>
         <DeviceProvider>
           <AuthProvider>
