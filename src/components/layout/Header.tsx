@@ -102,8 +102,12 @@ export function Header({
           }}
           className="group flex items-center gap-2.5 text-left focus:outline-none"
         >
-          <div className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 shadow-[0_0_20px_rgba(0,216,255,0.35)] transition-transform group-hover:scale-105">
-            <Tv className="h-5 w-5 text-slate-950 stroke-[2.5]" />
+          <div className="relative h-10 w-10 overflow-hidden rounded-xl border border-cyan-400/40 bg-[#060911] shadow-[0_0_20px_rgba(0,216,255,0.35)] transition-transform group-hover:scale-105">
+            <img
+              src="/icons/logo.png"
+              alt="TV Pato"
+              className="h-full w-full object-cover"
+            />
           </div>
           <div>
             <div className="flex items-center gap-2">

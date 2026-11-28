@@ -8,7 +8,6 @@ import {
   Lock,
   LogIn,
   Sparkles,
-  Tv,
   User,
   UserPlus,
 } from "lucide-react";
@@ -68,8 +67,12 @@ export function LoginScreen() {
       <div className="relative z-10 w-full max-w-md overflow-hidden rounded-3xl border border-slate-800/90 bg-[#0b1120]/95 p-7 shadow-[0_24px_80px_-20px_rgba(0,216,255,0.25)] backdrop-blur-xl sm:p-8">
         {/* Brand */}
         <div className="mb-6 flex flex-col items-center text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-600 shadow-[0_0_30px_rgba(0,216,255,0.45)]">
-            <Tv className="h-7 w-7 text-slate-950 stroke-[2.5]" />
+          <div className="h-24 w-24 overflow-hidden rounded-3xl border border-cyan-400/40 bg-[#060911] shadow-[0_0_34px_rgba(0,216,255,0.45)]">
+            <img
+              src="/icons/logo.png"
+              alt="TV Pato"
+              className="h-full w-full object-cover"
+            />
           </div>
           <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-white">
             TV <span className="text-cyan-400">Pato</span>

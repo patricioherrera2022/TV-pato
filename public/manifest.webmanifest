@@ -1,18 +1,62 @@
 {
-  "name": "TV Pato — TV en Vivo",
+  "id": "/?source=pwa",
+  "name": "TV Pato — TV en Vivo & Películas",
   "short_name": "TV Pato",
-  "description": "Televisión en vivo y listas IPTV de Argentina, Latinoamérica y todo el mundo.",
+  "description": "Aplicación web progresiva (PWA) de televisión en vivo de Argentina, Latinoamérica y el mundo, guía EPG, DVR y películas On Demand hasta 2K/4K 60fps.",
+  "lang": "es-AR",
+  "dir": "ltr",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "orientation": "any",
   "background_color": "#060911",
   "theme_color": "#060911",
-  "orientation": "any",
+  "prefer_related_applications": false,
+  "categories": ["entertainment", "news", "sports", "lifestyle"],
   "icons": [
     {
-      "src": "/icons/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "src": "/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/desktop-wide.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "TV Pato — Televisión en Vivo y Películas 2K en Escritorio y Fire TV"
+    },
+    {
+      "src": "/screenshots/mobile-narrow.png",
+      "sizes": "720x1280",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "TV Pato — Televisión en Vivo en Android"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "TV en Vivo",
+      "short_name": "En Vivo",
+      "description": "Abrir canales en vivo de Argentina y Latinoamérica",
+      "url": "/",
+      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
 }

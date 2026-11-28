@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Loader2, Tv } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Header } from "@/components/layout/Header";
 import { CategorySidebar } from "@/components/layout/CategorySidebar";
 import { CategoryPills } from "@/components/layout/CategoryPills";
@@ -27,8 +27,8 @@ export default function HomePage() {
   if (authLoading) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#060911] text-slate-300">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-600 shadow-[0_0_24px_rgba(0,216,255,0.4)]">
-          <Tv className="h-6 w-6 text-slate-950 stroke-[2.5]" />
+        <div className="h-16 w-16 overflow-hidden rounded-2xl border border-cyan-400/40 bg-[#060911] shadow-[0_0_24px_rgba(0,216,255,0.4)]">
+          <img src="/icons/logo.png" alt="TV Pato" className="h-full w-full object-cover" />
         </div>
         <Loader2 className="h-5 w-5 animate-spin text-cyan-400" />
       </div>

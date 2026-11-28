@@ -1,5 +1,12 @@
-const CACHE_NAME = "tv-pato-shell-v1";
-const SHELL_URLS = ["/", "/manifest.webmanifest", "/icons/icon.svg", "/playlists/demo.m3u"];
+const CACHE_NAME = "tv-pato-shell-v2";
+const SHELL_URLS = [
+  "/",
+  "/manifest.webmanifest",
+  "/icons/icon-192x192.png",
+  "/icons/icon-512x512.png",
+  "/icons/logo.png",
+  "/playlists/demo.m3u",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -26,7 +33,6 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
-  // Never intercept live streams, external origins, or dynamic API calls
   if (
     url.origin !== self.location.origin ||
     url.pathname.startsWith("/api/") ||
