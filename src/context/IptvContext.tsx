@@ -11,6 +11,11 @@ import React, {
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { buildCategories, extractEpgUrlFromM3U, parseM3U } from "@/lib/m3uParser";
 import { buildProxyUrl } from "@/lib/proxyUtils";
+import {
+  isAdultCategory,
+  isAdultChannel,
+  PARENTAL_PIN,
+} from "@/lib/parentalControl";
 import type {
   CatalogResponse,
   CategorySummary,
@@ -33,6 +38,11 @@ interface IptvContextValue {
   setSearchQuery: (q: string) => void;
   onlyVerified: boolean;
   setOnlyVerified: (val: boolean) => void;
+  adultUnlocked: boolean;
+  pinModalOpen: boolean;
+  closePinModal: () => void;
+  verifyAdultPin: (pin: string) => boolean;
+  lockAdult: () => void;
   epg: EpgMap;
   getChannelEpg: (tvgId?: string) => ChannelEpg | undefined;
   favorites: Channel[];
@@ -62,9 +72,16 @@ export function IptvProvider({ children }: { children: React.ReactNode }) {
   const [region, setRegionState] = useState<RegionKey>("featured");
   const [channels, setChannels] = useState<Channel[]>([]);
   const [categories, setCategories] = useState<CategorySummary[]>([]);
-  const [selectedCategory, setSelectedCategory] = useState<string>("Todos");
+  const [selectedCategory, setSelectedCategoryState] = useState<string>("Todos");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [onlyVerified, setOnlyVerified] = useState<boolean>(true);
+  const [adultUnlocked, setAdultUnlocked] = useState<boolean>(false);
+  const [pinModalOpen, setPinModalOpen] = useState<boolean>(false);
+  const [pendingAction, setPendingAction] = useState<
+    | { type: "category"; category: string }
+    | { type: "channel"; channel: Channel }
+    | null
+  >(null);
   const [epg, setEpg] = useState<EpgMap>({});
   const [epgUrl, setEpgUrl] = useState<string | undefined>(undefined);
   const [activeChannel, setActiveChannel] = useState<Channel | null>(null);
@@ -95,7 +112,8 @@ export function IptvProvider({ children }: { children: React.ReactNode }) {
       setCategories(data.categories);
       setSourceLabel(data.source);
       if (data.epgUrl) setEpgUrl(data.epgUrl);
-      setActiveChannel((prev) => prev ?? data.channels[0] ?? null);
+      const firstSafe = data.channels.find((c) => !isAdultChannel(c)) ?? data.channels[0] ?? null;
+      setActiveChannel((prev) => prev ?? firstSafe);
     } catch (err) {
       setError(
         err instanceof Error
@@ -146,8 +164,20 @@ export function IptvProvider({ children }: { children: React.ReactNode }) {
     [epg]
   );
 
+  const setSelectedCategory = useCallback(
+    (category: string) => {
+      if (isAdultCategory(category) && !adultUnlocked) {
+        setPendingAction({ type: "category", category });
+        setPinModalOpen(true);
+        return;
+      }
+      setSelectedCategoryState(category);
+    },
+    [adultUnlocked]
+  );
+
   const setRegion = useCallback((nextRegion: RegionKey) => {
-    setSelectedCategory("Todos");
+    setSelectedCategoryState("Todos");
     setSearchQuery("");
     setRegionState(nextRegion);
   }, []);
@@ -176,7 +206,7 @@ export function IptvProvider({ children }: { children: React.ReactNode }) {
     [setFavorites]
   );
 
-  const playChannel = useCallback(
+  const playChannelInternal = useCallback(
     (channel: Channel) => {
       setActiveChannel(channel);
       setRecentChannels((prev) => {
@@ -187,19 +217,65 @@ export function IptvProvider({ children }: { children: React.ReactNode }) {
     [setRecentChannels]
   );
 
+  const playChannel = useCallback(
+    (channel: Channel) => {
+      if (isAdultChannel(channel) && !adultUnlocked) {
+        setPendingAction({ type: "channel", channel });
+        setPinModalOpen(true);
+        return;
+      }
+      playChannelInternal(channel);
+    },
+    [adultUnlocked, playChannelInternal]
+  );
+
+  const verifyAdultPin = useCallback(
+    (pin: string): boolean => {
+      if (pin !== PARENTAL_PIN) return false;
+      setAdultUnlocked(true);
+      setPinModalOpen(false);
+      if (pendingAction?.type === "category") {
+        setSelectedCategoryState(pendingAction.category);
+      } else if (pendingAction?.type === "channel") {
+        playChannelInternal(pendingAction.channel);
+      }
+      setPendingAction(null);
+      return true;
+    },
+    [pendingAction, playChannelInternal]
+  );
+
+  const closePinModal = useCallback(() => {
+    setPinModalOpen(false);
+    setPendingAction(null);
+  }, []);
+
+  const lockAdult = useCallback(() => {
+    setAdultUnlocked(false);
+    setSelectedCategoryState((prev) => (isAdultCategory(prev) ? "Todos" : prev));
+    setActiveChannel((prev) => {
+      if (prev && isAdultChannel(prev)) {
+        return channels.find((c) => !isAdultChannel(c)) ?? null;
+      }
+      return prev;
+    });
+  }, [channels]);
+
   const closePlayer = useCallback(() => {
     setActiveChannel(null);
   }, []);
 
   const playNextChannel = useCallback(() => {
-    const list = channels;
+    const list = adultUnlocked
+      ? channels
+      : channels.filter((c) => !isAdultChannel(c));
     if (list.length === 0) return;
     const idx = activeChannel
       ? list.findIndex((c) => c.id === activeChannel.id)
       : -1;
     const next = list[(idx + 1) % list.length];
-    if (next) playChannel(next);
-  }, [channels, activeChannel, playChannel]);
+    if (next) playChannelInternal(next);
+  }, [channels, activeChannel, adultUnlocked, playChannelInternal]);
 
   const selectCustomPlaylist = useCallback(
     (playlistId: string) => {
@@ -324,6 +400,10 @@ export function IptvProvider({ children }: { children: React.ReactNode }) {
     const normalizedSearch = searchQuery.trim().toLowerCase();
 
     return baseList.filter((ch) => {
+      // Hide adult channels completely unless unlocked via PIN 5229
+      if (!adultUnlocked && isAdultChannel(ch)) {
+        return false;
+      }
       if (
         selectedCategory !== "Todos" &&
         selectedCategory !== "Favoritos" &&
@@ -338,12 +418,17 @@ export function IptvProvider({ children }: { children: React.ReactNode }) {
         (ch.country && ch.country.toLowerCase().includes(normalizedSearch))
       );
     });
-  }, [visiblePool, favorites, selectedCategory, searchQuery]);
+  }, [visiblePool, favorites, selectedCategory, searchQuery, adultUnlocked]);
+
+  const safeChannels = useMemo(
+    () => (adultUnlocked ? visiblePool : visiblePool.filter((c) => !isAdultChannel(c))),
+    [visiblePool, adultUnlocked]
+  );
 
   const value: IptvContextValue = {
     region,
     setRegion,
-    channels: visiblePool,
+    channels: safeChannels,
     filteredChannels,
     categories: dynamicCategories,
     selectedCategory,
@@ -352,6 +437,11 @@ export function IptvProvider({ children }: { children: React.ReactNode }) {
     setSearchQuery,
     onlyVerified,
     setOnlyVerified,
+    adultUnlocked,
+    pinModalOpen,
+    closePinModal,
+    verifyAdultPin,
+    lockAdult,
     epg,
     getChannelEpg,
     favorites,

@@ -12,14 +12,17 @@ import {
   History,
   Laugh,
   LayoutGrid,
+  Lock,
   Music,
   Newspaper,
   Radio,
   Sparkles,
   Trophy,
   Tv,
+  Unlock,
 } from "lucide-react";
 import { useIptv } from "@/context/IptvContext";
+import { isAdultCategory } from "@/lib/parentalControl";
 
 export function getCategoryIcon(name: string) {
   const key = name.toLowerCase();
@@ -51,6 +54,8 @@ export function CategorySidebar() {
     setSelectedCategory,
     recentChannels,
     playChannel,
+    adultUnlocked,
+    lockAdult,
   } = useIptv();
 
   return (
@@ -112,6 +117,7 @@ export function CategorySidebar() {
         <nav className="space-y-1">
           {categories.map((cat) => {
             const active = selectedCategory === cat.name;
+            const isAdult = isAdultCategory(cat.name);
             return (
               <button
                 key={cat.name}
@@ -120,28 +126,61 @@ export function CategorySidebar() {
                 className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm font-medium transition-all ${
                   active
                     ? "bg-cyan-500/15 text-cyan-300 ring-1 ring-cyan-400/40"
+                    : isAdult
+                    ? "text-rose-300/80 hover:bg-rose-500/10 hover:text-rose-200"
                     : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-100"
                 }`}
               >
                 <span className="flex min-w-0 items-center gap-2.5">
-                  <span className={active ? "text-cyan-400" : "text-slate-500"}>
-                    {getCategoryIcon(cat.name)}
+                  <span
+                    className={
+                      active
+                        ? "text-cyan-400"
+                        : isAdult
+                        ? "text-rose-400"
+                        : "text-slate-500"
+                    }
+                  >
+                    {isAdult ? (
+                      adultUnlocked ? (
+                        <Unlock className="h-4 w-4" />
+                      ) : (
+                        <Lock className="h-4 w-4" />
+                      )
+                    ) : (
+                      getCategoryIcon(cat.name)
+                    )}
                   </span>
-                  <span className="truncate">{cat.name}</span>
+                  <span className="truncate">
+                    {isAdult ? `${cat.name} (+18)` : cat.name}
+                  </span>
                 </span>
                 <span
                   className={`ml-2 shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${
                     active
                       ? "bg-cyan-500/20 text-cyan-300"
+                      : isAdult && !adultUnlocked
+                      ? "bg-rose-500/15 text-rose-300"
                       : "bg-slate-800/80 text-slate-500"
                   }`}
                 >
-                  {cat.count}
+                  {isAdult && !adultUnlocked ? "PIN" : cat.count}
                 </span>
               </button>
             );
           })}
         </nav>
+
+        {adultUnlocked && (
+          <button
+            type="button"
+            onClick={lockAdult}
+            className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-300 transition-colors hover:bg-rose-500/20"
+          >
+            <Lock className="h-3.5 w-3.5" />
+            <span>Bloquear canales +18</span>
+          </button>
+        )}
 
         {/* Recently watched */}
         {recentChannels.length > 0 && (

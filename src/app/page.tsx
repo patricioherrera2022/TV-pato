@@ -8,18 +8,21 @@ import { CategoryPills } from "@/components/layout/CategoryPills";
 import { HeroPlayer } from "@/components/player/HeroPlayer";
 import { ChannelGrid } from "@/components/channels/ChannelGrid";
 import { PlaylistModal } from "@/components/modals/PlaylistModal";
+import { ParentalPinModal } from "@/components/modals/ParentalPinModal";
 import { MoviesSection } from "@/components/vod/MoviesSection";
 import { TvRemoteController } from "@/components/layout/TvRemoteController";
 import { AndroidBottomBar } from "@/components/layout/AndroidBottomBar";
 import { LoginScreen } from "@/components/auth/LoginScreen";
 import { useDeviceMode } from "@/hooks/useDeviceMode";
 import { useAuth } from "@/context/AuthContext";
+import { useIptv } from "@/context/IptvContext";
 
 export default function HomePage() {
   const [activeView, setActiveView] = useState<"live" | "movies">("live");
   const [playlistModalOpen, setPlaylistModalOpen] = useState(false);
   const { isFireTv, isAndroid } = useDeviceMode();
   const { user, authLoading } = useAuth();
+  const { pinModalOpen, closePinModal, verifyAdultPin } = useIptv();
 
   if (authLoading) {
     return (
@@ -79,6 +82,12 @@ export default function HomePage() {
       <PlaylistModal
         open={playlistModalOpen}
         onClose={() => setPlaylistModalOpen(false)}
+      />
+
+      <ParentalPinModal
+        open={pinModalOpen}
+        onClose={closePinModal}
+        onVerifyPin={verifyAdultPin}
       />
     </div>
   );

@@ -87,6 +87,16 @@ const GROUP_TRANSLATIONS: Record<string, string> = {
   religious: "Religión",
   religiosos: "Religión",
   "religión": "Religión",
+  // Adultos (+18)
+  adultos: "Adultos",
+  adulto: "Adultos",
+  adult: "Adultos",
+  xxx: "Adultos",
+  "+18": "Adultos",
+  "18+": "Adultos",
+  sexual: "Adultos",
+  erotico: "Adultos",
+  "erótico": "Adultos",
   // TV Abierta & Regionales
   abierta: "TV Abierta",
   "tv abierta": "TV Abierta",
@@ -165,6 +175,9 @@ function hashString(input: string): string {
 
 function inferCategoryFromName(name: string): string | null {
   const n = name.toLowerCase();
+  if (/\b(adultos?|adult|xxx|\+18|18\+|sexual|sextreme|sex\b|porn|er[oó]tic[oa]?|playboy|venus|penthouse|hustler|brazzers|vivid|dorcel|redlight)\b/.test(n)) {
+    return "Adultos";
+  }
   if (/\b(comedia|comedy|humor|distrito comedia|risas)\b/.test(n)) return "Comedia";
   if (/\b(noticia|news|tn\b|c5n|ln\+|a24|cr[oó]nica|canal 26|\+perfil|canal e|dw espa|24\/7|24h|euronews|france 24|ip noticias)\b/.test(n)) {
     return "Noticias";
