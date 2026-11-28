@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+:root {
+  --bg-primary: #060911;
+  --bg-surface: #0d1321;
+  --bg-elevated: #131c31;
+  --accent-cyan: #00d8ff;
+  --accent-blue: #0ea5e9;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--bg-primary);
+  color: #f1f5f9;
+  min-height: 100%;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Custom sleek dark scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: #060911;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1e293b;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #0ea5e9;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes live-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  75%,
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+.animate-live-ping {
+  animation: live-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* Amazon Fire TV Stick / Android TV 10-foot UI & D-Pad Focus */
+html[data-device="firetv"] {
+  font-size: 18px;
+}
+
+html[data-device="firetv"] button:focus,
+html[data-device="firetv"] [role="button"]:focus,
+html[data-device="firetv"] input:focus,
+html[data-device="firetv"] a:focus {
+  outline: 3px solid #00d8ff !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 28px rgba(0, 216, 255, 0.45) !important;
+  transform: scale(1.03);
+  transition: transform 140ms ease, box-shadow 140ms ease;
+  z-index: 20;
+}
+
+/* Android Mobile touch target enhancements */
+html[data-device="android"] button,
+html[data-device="android"] [role="button"] {
+  -webkit-tap-highlight-color: rgba(0, 216, 255, 0.18);
+}

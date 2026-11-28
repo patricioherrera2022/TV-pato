@@ -1,0 +1,18 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="mux-demo.INT" tvg-name="Mux Live Test" tvg-logo="https://avatars.githubusercontent.com/u/16199997?s=200&v=4" group-title="Tecnología",Mux Adaptive Stream (1080p)
+https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8
+
+#EXTINF:-1 tvg-id="blender-sintel.INT" tvg-name="Sintel" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Blender_logo_no_text.svg/200px-Blender_logo_no_text.svg.png" group-title="Cine",Sintel — Cine Abierto (1080p)
+https://bitdash-a.akamaihd.net/content/sintel/hls/playlist.m3u8
+
+#EXTINF:-1 tvg-id="blender-tos.INT" tvg-name="Tears of Steel" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/Blender_logo_no_text.svg/200px-Blender_logo_no_text.svg.png" group-title="Cine",Tears of Steel — Sci-Fi Open Movie (720p)
+https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8
+
+#EXTINF:-1 tvg-id="bitmovin-parkour.INT" tvg-name="Art of Motion" tvg-logo="https://avatars.githubusercontent.com/u/10545721?s=200&v=4" group-title="Deportes",Art of Motion — Parkour Extreme (1080p)
+https://cdn.bitmovin.com/content/assets/MI201109210084/m3u8s/f08e80da-bf1d-4e3d-8899-f0f6155f6efa.m3u8
+
+#EXTINF:-1 tvg-id="apple-bipbop.INT" tvg-name="Apple BipBop" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/f/fa/Apple_logo_black.svg" group-title="Tecnología",Apple HLS Reference (1080p)
+https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8
+
+#EXTINF:-1 tvg-id="fmp4-bbb.INT" tvg-name="Big Buck Bunny" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/Big_buck_bunny_poster_big.jpg/220px-Big_buck_bunny_poster_big.jpg" group-title="Infantil",Big Buck Bunny — Animación Abierta (HD)
+https://test-streams.mux.dev/dai-discontinuity-deltatre/manifest.m3u8

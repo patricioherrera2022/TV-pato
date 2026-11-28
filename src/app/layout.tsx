@@ -1,0 +1,57 @@
+import type { Metadata, Viewport } from "next";
+import { Plus_Jakarta_Sans } from "next/font/google";
+import "./globals.css";
+import { IptvProvider } from "@/context/IptvContext";
+import { AuthProvider } from "@/context/AuthContext";
+import { DeviceProvider } from "@/hooks/useDeviceMode";
+import { PwaRegistrar } from "@/components/layout/PwaRegistrar";
+
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-jakarta",
+});
+
+export const metadata: Metadata = {
+  title: "TV Pato — TV en Vivo de Argentina, Latinoamérica y el Mundo",
+  description:
+    "Aplicación web progresiva (PWA) de televisión en vivo y listas IPTV. Disfrutá canales abiertos de Argentina, Latinoamérica y todo el mundo en modo oscuro inmersivo.",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "TV Pato",
+  },
+  icons: {
+    icon: "/icons/icon.svg",
+    apple: "/icons/icon.svg",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#060911",
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="es" className="dark">
+      <body className={`${jakarta.className} bg-[#060911] text-slate-100 antialiased`}>
+        <DeviceProvider>
+          <AuthProvider>
+            <IptvProvider>
+              <PwaRegistrar />
+              {children}
+            </IptvProvider>
+          </AuthProvider>
+        </DeviceProvider>
+      </body>
+    </html>
+  );
+}
