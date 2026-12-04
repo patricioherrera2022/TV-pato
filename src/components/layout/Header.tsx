@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Film,
   Globe,
@@ -75,8 +75,21 @@ export function Header({
     selectedCategory,
     setSelectedCategory,
   } = useIptv();
-  const { mode, preference, setPreference } = useDeviceMode();
+  const { mode, preference, setPreference, isAndroid } = useDeviceMode();
   const { user, logout } = useAuth();
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const onOpenSearch = () => {
+      setMobileSearchOpen(true);
+      setTimeout(() => searchInputRef.current?.focus(), 60);
+    };
+    window.addEventListener("tvpato:open-search", onOpenSearch);
+    return () => window.removeEventListener("tvpato:open-search", onOpenSearch);
+  }, []);
+
+  const showSearchBox = !isAndroid || mobileSearchOpen || Boolean(searchQuery);
 
   const cycleDeviceMode = () => {
     const order: DevicePreference[] = ["auto", "desktop", "android", "firetv"];
@@ -165,27 +178,33 @@ export function Header({
         </nav>
 
         {/* Search Input */}
-        <div className="relative order-3 w-full flex-1 lg:order-none lg:max-w-md lg:ml-auto">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Buscar canal, categoría o país (ej. TN, Cine, AR)..."
-            aria-label="Buscar canal"
-            className="w-full rounded-xl border border-slate-800 bg-[#0d1321] py-2.5 pl-10 pr-9 text-sm text-slate-100 placeholder-slate-500 transition-all focus:border-cyan-400/70 focus:bg-[#11192b] focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery("")}
-              aria-label="Limpiar búsqueda"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
+        {showSearchBox && (
+          <div className="relative order-3 w-full flex-1 lg:order-none lg:max-w-md lg:ml-auto">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              ref={searchInputRef}
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Buscar canal, categoría o país (ej. TN, Cine, AR)..."
+              aria-label="Buscar canal"
+              className="w-full rounded-xl border border-slate-800 bg-[#0d1321] py-2.5 pl-10 pr-9 text-sm text-slate-100 placeholder-slate-500 transition-all focus:border-cyan-400/70 focus:bg-[#11192b] focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+            />
+            {(searchQuery || (isAndroid && mobileSearchOpen)) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery("");
+                  setMobileSearchOpen(false);
+                }}
+                aria-label="Limpiar búsqueda"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Actions */}
         <div className="ml-auto flex items-center gap-2 lg:ml-0">
@@ -205,39 +224,43 @@ export function Header({
             <span className="hidden sm:inline">{deviceLabel}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() =>
-              setSelectedCategory(selectedCategory === "Favoritos" ? "Todos" : "Favoritos")
-            }
-            className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-all ${
-              selectedCategory === "Favoritos"
-                ? "border-cyan-400/60 bg-cyan-500/15 text-cyan-300 shadow-[0_0_16px_rgba(0,216,255,0.2)]"
-                : "border-slate-800 bg-[#0d1321] text-slate-300 hover:border-slate-700 hover:text-white"
-            }`}
-          >
-            <Heart
-              className={`h-4 w-4 ${
-                selectedCategory === "Favoritos" ? "fill-cyan-400 text-cyan-400" : ""
+          {!isAndroid && (
+            <button
+              type="button"
+              onClick={() =>
+                setSelectedCategory(selectedCategory === "Favoritos" ? "Todos" : "Favoritos")
+              }
+              className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-all ${
+                selectedCategory === "Favoritos"
+                  ? "border-cyan-400/60 bg-cyan-500/15 text-cyan-300 shadow-[0_0_16px_rgba(0,216,255,0.2)]"
+                  : "border-slate-800 bg-[#0d1321] text-slate-300 hover:border-slate-700 hover:text-white"
               }`}
-            />
-            <span className="hidden sm:inline">Favoritos</span>
-            {favorites.length > 0 && (
-              <span className="rounded-full bg-cyan-500/20 px-1.5 py-0.5 text-[10px] font-bold text-cyan-300">
-                {favorites.length}
-              </span>
-            )}
-          </button>
+            >
+              <Heart
+                className={`h-4 w-4 ${
+                  selectedCategory === "Favoritos" ? "fill-cyan-400 text-cyan-400" : ""
+                }`}
+              />
+              <span className="hidden sm:inline">Favoritos</span>
+              {favorites.length > 0 && (
+                <span className="rounded-full bg-cyan-500/20 px-1.5 py-0.5 text-[10px] font-bold text-cyan-300">
+                  {favorites.length}
+                </span>
+              )}
+            </button>
+          )}
 
-          <button
-            type="button"
-            onClick={onOpenPlaylistModal}
-            title="Gestionar o agregar listas M3U"
-            className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-[#0d1321] px-3 py-2 text-xs font-semibold text-slate-300 transition-all hover:border-cyan-500/50 hover:bg-[#131c31] hover:text-white"
-          >
-            <ListPlus className="h-4 w-4 text-cyan-400" />
-            <span className="hidden md:inline">Listas M3U</span>
-          </button>
+          {!isAndroid && (
+            <button
+              type="button"
+              onClick={onOpenPlaylistModal}
+              title="Gestionar o agregar listas M3U"
+              className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-[#0d1321] px-3 py-2 text-xs font-semibold text-slate-300 transition-all hover:border-cyan-500/50 hover:bg-[#131c31] hover:text-white"
+            >
+              <ListPlus className="h-4 w-4 text-cyan-400" />
+              <span className="hidden md:inline">Listas M3U</span>
+            </button>
+          )}
 
           {user && (
             <div className="flex items-center gap-1.5 rounded-xl border border-slate-800 bg-[#0d1321] pl-2.5 pr-1 py-1">

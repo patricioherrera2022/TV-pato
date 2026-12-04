@@ -61,7 +61,7 @@ export default function HomePage() {
       ) : (
         <div
           className={`mx-auto flex w-full max-w-[1680px] flex-1 ${
-            isFireTv ? "px-4 py-2" : ""
+            isFireTv ? "px-6 py-3" : ""
           }`}
         >
           <CategorySidebar />
@@ -77,7 +77,11 @@ export default function HomePage() {
       )}
 
       <TvRemoteController />
-      <AndroidBottomBar onOpenPlaylistModal={() => setPlaylistModalOpen(true)} />
+      <AndroidBottomBar
+        activeView={activeView}
+        onChangeView={setActiveView}
+        onOpenPlaylistModal={() => setPlaylistModalOpen(true)}
+      />
 
       <PlaylistModal
         open={playlistModalOpen}

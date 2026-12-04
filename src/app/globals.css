@@ -69,22 +69,31 @@ body {
 /* Amazon Fire TV Stick / Android TV 10-foot UI & D-Pad Focus */
 html[data-device="firetv"] {
   font-size: 18px;
+  scroll-padding-top: 96px;
+  scroll-padding-bottom: 84px;
 }
 
 html[data-device="firetv"] button:focus,
 html[data-device="firetv"] [role="button"]:focus,
 html[data-device="firetv"] input:focus,
+html[data-device="firetv"] select:focus,
 html[data-device="firetv"] a:focus {
   outline: 3px solid #00d8ff !important;
   outline-offset: 3px;
-  box-shadow: 0 0 28px rgba(0, 216, 255, 0.45) !important;
-  transform: scale(1.03);
+  box-shadow: 0 0 28px rgba(0, 216, 255, 0.5) !important;
+  transform: scale(1.035);
   transition: transform 140ms ease, box-shadow 140ms ease;
   z-index: 20;
 }
 
-/* Android Mobile touch target enhancements */
+/* Android Mobile touch target enhancements & instant tap response */
+html[data-device="android"] {
+  overscroll-behavior-y: contain;
+}
+
 html[data-device="android"] button,
-html[data-device="android"] [role="button"] {
+html[data-device="android"] [role="button"],
+html[data-device="android"] a {
+  touch-action: manipulation;
   -webkit-tap-highlight-color: rgba(0, 216, 255, 0.18);
 }

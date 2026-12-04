@@ -51,6 +51,7 @@ interface IptvContextValue {
   activeChannel: Channel | null;
   playChannel: (channel: Channel) => void;
   playNextChannel: () => void;
+  playPrevChannel: () => void;
   closePlayer: () => void;
   recentChannels: Channel[];
   loading: boolean;
@@ -277,6 +278,18 @@ export function IptvProvider({ children }: { children: React.ReactNode }) {
     if (next) playChannelInternal(next);
   }, [channels, activeChannel, adultUnlocked, playChannelInternal]);
 
+  const playPrevChannel = useCallback(() => {
+    const list = adultUnlocked
+      ? channels
+      : channels.filter((c) => !isAdultChannel(c));
+    if (list.length === 0) return;
+    const idx = activeChannel
+      ? list.findIndex((c) => c.id === activeChannel.id)
+      : 0;
+    const prev = list[(idx - 1 + list.length) % list.length];
+    if (prev) playChannelInternal(prev);
+  }, [channels, activeChannel, adultUnlocked, playChannelInternal]);
+
   const selectCustomPlaylist = useCallback(
     (playlistId: string) => {
       const found = customPlaylists.find((p) => p.id === playlistId);
@@ -450,6 +463,7 @@ export function IptvProvider({ children }: { children: React.ReactNode }) {
     activeChannel,
     playChannel,
     playNextChannel,
+    playPrevChannel,
     closePlayer,
     recentChannels,
     loading,

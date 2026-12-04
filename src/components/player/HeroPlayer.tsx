@@ -20,12 +20,14 @@ import {
   RotateCw,
   Settings,
   Shield,
+  SkipBack,
   SkipForward,
   Tv,
   Volume2,
   VolumeX,
 } from "lucide-react";
 import { useIptv } from "@/context/IptvContext";
+import { useDeviceMode } from "@/hooks/useDeviceMode";
 import { useHlsPlayer } from "@/hooks/useHlsPlayer";
 import { useYouTubePlayer } from "@/hooks/useYouTubePlayer";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
@@ -36,11 +38,13 @@ export function HeroPlayer() {
     activeChannel,
     playChannel,
     playNextChannel,
+    playPrevChannel,
     isFavorite,
     toggleFavorite,
     getChannelEpg,
     loading: catalogLoading,
   } = useIptv();
+  const { isAndroid, isFireTv } = useDeviceMode();
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -149,7 +153,16 @@ export function HeroPlayer() {
 
   useEffect(() => {
     const onFsChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
+      const fs = Boolean(document.fullscreenElement);
+      setIsFullscreen(fs);
+      // Unlock screen orientation when leaving fullscreen on mobile
+      if (!fs && typeof screen !== "undefined" && screen.orientation && "unlock" in screen.orientation) {
+        try {
+          screen.orientation.unlock();
+        } catch {
+          // Ignore unsupported orientation API
+        }
+      }
     };
     document.addEventListener("fullscreenchange", onFsChange);
     return () => document.removeEventListener("fullscreenchange", onFsChange);
@@ -191,6 +204,12 @@ export function HeroPlayer() {
     revealControls();
   }, [isYouTube, yt, revealControls]);
 
+  useEffect(() => {
+    const onRemotePlayPause = () => togglePlayPause();
+    window.addEventListener("tvpato:toggle-play", onRemotePlayPause);
+    return () => window.removeEventListener("tvpato:toggle-play", onRemotePlayPause);
+  }, [togglePlayPause]);
+
   const unmuteNow = useCallback(() => {
     clearAutoplayMuted();
     setMuted(false);
@@ -210,13 +229,21 @@ export function HeroPlayer() {
     try {
       if (!document.fullscreenElement) {
         await el.requestFullscreen();
+        // Auto-rotate to landscape on Android mobile for cinema viewing
+        if (isAndroid && typeof screen !== "undefined" && screen.orientation && "lock" in screen.orientation) {
+          try {
+            await (screen.orientation as ScreenOrientation & { lock: (o: string) => Promise<void> }).lock("landscape");
+          } catch {
+            // Orientation lock not supported in this browser/WebView
+          }
+        }
       } else {
         await document.exitFullscreen();
       }
     } catch {
       // Ignore fullscreen API errors
     }
-  }, []);
+  }, [isAndroid]);
 
   const togglePiP = useCallback(async () => {
     const video = videoRef.current;
@@ -244,7 +271,9 @@ export function HeroPlayer() {
     <section
       id="hero-player"
       aria-label="Reproductor en vivo"
-      className="mb-6 overflow-hidden rounded-3xl border border-slate-800/90 bg-[#080d18] shadow-[0_20px_60px_-20px_rgba(0,216,255,0.18)]"
+      className={`mb-5 overflow-hidden border border-slate-800/90 bg-[#080d18] shadow-[0_20px_60px_-20px_rgba(0,216,255,0.18)] sm:mb-6 ${
+        isAndroid ? "rounded-2xl" : "rounded-3xl"
+      }`}
     >
       <div className="flex flex-col xl:flex-row">
         {/* Main 16:9 Player Area */}
@@ -252,8 +281,13 @@ export function HeroPlayer() {
           ref={containerRef}
           onMouseMove={revealControls}
           onClick={() => {
-            revealControls();
-            setShowQualityMenu(false);
+            if (isAndroid && showControls) {
+              setShowControls(false);
+              setShowQualityMenu(false);
+            } else {
+              revealControls();
+              setShowQualityMenu(false);
+            }
           }}
           className="relative aspect-video w-full flex-1 overflow-hidden bg-black xl:max-h-[540px]"
         >
@@ -276,7 +310,9 @@ export function HeroPlayer() {
                   {/* Transparent click layer so double-click fullscreen & hover controls work over YouTube */}
                   <div
                     onDoubleClick={toggleFullscreen}
-                    onClick={togglePlayPause}
+                    onClick={() => {
+                      if (!isAndroid) togglePlayPause();
+                    }}
                     className="absolute inset-0 z-10 cursor-pointer"
                   />
                 </div>
@@ -531,13 +567,27 @@ export function HeroPlayer() {
                       type="button"
                       onClick={togglePlayPause}
                       aria-label={status === "playing" ? "Pausar" : "Reproducir"}
-                      className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500 text-slate-950 shadow-[0_0_14px_rgba(0,216,255,0.4)] hover:bg-cyan-400"
+                      className={`flex items-center justify-center rounded-xl bg-cyan-500 text-slate-950 shadow-[0_0_14px_rgba(0,216,255,0.4)] hover:bg-cyan-400 ${
+                        isAndroid || isFireTv ? "h-10 w-10" : "h-9 w-9"
+                      }`}
                     >
                       {status === "playing" ? (
                         <Pause className="h-4 w-4 fill-slate-950" />
                       ) : (
                         <Play className="ml-0.5 h-4 w-4 fill-slate-950" />
                       )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={playPrevChannel}
+                      title="Canal anterior"
+                      aria-label="Canal anterior"
+                      className={`flex items-center justify-center rounded-xl border border-slate-700/80 bg-slate-900/80 text-slate-200 hover:border-cyan-400/50 hover:text-white ${
+                        isAndroid || isFireTv ? "h-10 w-10" : "h-9 w-9"
+                      }`}
+                    >
+                      <SkipBack className="h-4 w-4" />
                     </button>
 
                     {/* Timeshift Quick Rewind / Forward */}
@@ -611,12 +661,14 @@ export function HeroPlayer() {
                       onClick={playNextChannel}
                       title="Siguiente canal"
                       aria-label="Siguiente canal"
-                      className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-700/80 bg-slate-900/80 text-slate-200 hover:border-cyan-400/50 hover:text-white"
+                      className={`flex items-center justify-center rounded-xl border border-slate-700/80 bg-slate-900/80 text-slate-200 hover:border-cyan-400/50 hover:text-white ${
+                        isAndroid || isFireTv ? "h-10 w-10" : "h-9 w-9"
+                      }`}
                     >
                       <SkipForward className="h-4 w-4" />
                     </button>
 
-                    <div className="flex items-center gap-2 rounded-xl border border-slate-800/80 bg-slate-950/75 px-2.5 py-1.5 backdrop-blur-md">
+                    <div className="flex items-center gap-2 rounded-xl border border-slate-800/80 bg-slate-950/75 px-2.5 py-2 backdrop-blur-md sm:py-1.5">
                       <button
                         type="button"
                         onClick={() => {
@@ -650,7 +702,7 @@ export function HeroPlayer() {
                           }
                         }}
                         aria-label="Control de volumen"
-                        className="h-1.5 w-16 cursor-pointer accent-cyan-400 sm:w-20"
+                        className="hidden h-1.5 w-16 cursor-pointer accent-cyan-400 sm:block sm:w-20"
                       />
                     </div>
                   </div>
@@ -732,7 +784,9 @@ export function HeroPlayer() {
                       onClick={toggleFullscreen}
                       aria-label={isFullscreen ? "Salir de pantalla completa" : "Pantalla completa"}
                       title="Pantalla completa"
-                      className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-700/80 bg-slate-900/80 text-slate-200 hover:border-cyan-400/50 hover:text-white"
+                      className={`flex items-center justify-center rounded-xl border border-slate-700/80 bg-slate-900/80 text-slate-200 hover:border-cyan-400/50 hover:text-white ${
+                        isAndroid || isFireTv ? "h-10 w-10" : "h-9 w-9"
+                      }`}
                     >
                       {isFullscreen ? (
                         <Minimize className="h-4 w-4" />
