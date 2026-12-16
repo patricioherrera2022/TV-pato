@@ -5,6 +5,7 @@ import { IptvProvider } from "@/context/IptvContext";
 import { AuthProvider } from "@/context/AuthContext";
 import { DeviceProvider } from "@/hooks/useDeviceMode";
 import { PwaRegistrar } from "@/components/layout/PwaRegistrar";
+import { ChristmasSplash } from "@/components/layout/ChristmasSplash";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -58,6 +59,7 @@ export default function RootLayout({
           <AuthProvider>
             <IptvProvider>
               <PwaRegistrar />
+              <ChristmasSplash />
               {children}
             </IptvProvider>
           </AuthProvider>

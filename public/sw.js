@@ -1,4 +1,4 @@
-const CACHE_NAME = "tv-pato-shell-v3";
+const CACHE_NAME = "tv-pato-shell-v4";
 const OFFLINE_URL = "/offline.html";
 const SHELL_URLS = [
   "/",
@@ -7,6 +7,7 @@ const SHELL_URLS = [
   "/icons/icon-192x192.png",
   "/icons/icon-512x512.png",
   "/icons/logo.png",
+  "/images/christmas-splash.jpg",
   "/playlists/demo.m3u",
 ];
 

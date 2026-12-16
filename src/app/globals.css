@@ -66,6 +66,54 @@ body {
   animation: live-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
 
+@keyframes snow-fall {
+  0% {
+    transform: translateY(-10vh) translateX(0);
+  }
+  50% {
+    transform: translateY(50vh) translateX(18px);
+  }
+  100% {
+    transform: translateY(110vh) translateX(-12px);
+  }
+}
+
+.animate-snow-fall {
+  animation: snow-fall linear infinite;
+}
+
+@keyframes splash-zoom {
+  0% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-splash-zoom {
+  animation: splash-zoom 2.6s ease-out forwards;
+}
+
+@keyframes splash-progress {
+  0% {
+    width: 8%;
+  }
+  45% {
+    width: 58%;
+  }
+  85% {
+    width: 92%;
+  }
+  100% {
+    width: 100%;
+  }
+}
+
+.animate-splash-progress {
+  animation: splash-progress 2.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 /* Amazon Fire TV Stick / Android TV 10-foot UI & D-Pad Focus */
 html[data-device="firetv"] {
   font-size: 18px;
