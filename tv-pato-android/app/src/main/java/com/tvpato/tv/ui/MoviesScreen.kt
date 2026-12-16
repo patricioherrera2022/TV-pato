@@ -1089,26 +1089,8 @@ private fun TrailerPlayerDialog(
     }
 
     val safeKey = remember(trailerKey) { trailerKey.replace(Regex("[^a-zA-Z0-9_-]"), "") }
-    val embedHtml = remember(safeKey) {
-        """
-        <!doctype html>
-        <html>
-          <head>
-            <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"/>
-            <style>
-              html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden;}
-              iframe{position:fixed;inset:0;width:100%;height:100%;border:0;}
-            </style>
-          </head>
-          <body>
-            <iframe id="yt"
-              src="https://www.youtube.com/embed/$safeKey?autoplay=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&fs=1"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-              allowfullscreen>
-            </iframe>
-          </body>
-        </html>
-        """.trimIndent()
+    val trailerPageUrl = remember(safeKey) {
+        "${com.tvpato.tv.BuildConfig.API_BASE_URL.trimEnd('/')}/trailer?v=$safeKey"
     }
 
     Dialog(
@@ -1157,6 +1139,8 @@ private fun TrailerPlayerDialog(
                             setSupportMultipleWindows(false)
                             loadWithOverviewMode = true
                             useWideViewPort = true
+                            userAgentString =
+                                "Mozilla/5.0 (Linux; Android 12; Pixel 6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36"
                         }
                         webViewClient = object : WebViewClient() {
                             override fun onPageFinished(view: WebView?, url: String?) {
@@ -1168,12 +1152,16 @@ private fun TrailerPlayerDialog(
                                 view: WebView?,
                                 request: android.webkit.WebResourceRequest?,
                             ): Boolean {
-                                // Mantener siempre dentro de TV Pato sin abrir YouTube externo
+                                val u = request?.url?.toString().orEmpty()
+                                // Permitir solo nuestro /trailer y el embed de YouTube; bloquear salida externa
+                                if (u.contains("/trailer") || u.contains("youtube.com/embed/")) {
+                                    return false
+                                }
                                 return true
                             }
                         }
                         webChromeClient = WebChromeClient()
-                        loadDataWithBaseURL("https://www.youtube.com", embedHtml, "text/html", "UTF-8", null)
+                        loadUrl(trailerPageUrl)
                     }
                 },
             )
