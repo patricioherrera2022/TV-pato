@@ -1,0 +1,277 @@
+package com.tvpato.tv
+
+import android.app.Application
+import android.content.Context
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.tvpato.tv.data.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class MainUiState(
+    val showSplash: Boolean = true,
+    val user: AuthUser? = null,
+    val authLoading: Boolean = false,
+    val authError: String? = null,
+    val region: RegionTab = RegionTab.FEATURED,
+    val channels: List<Channel> = emptyList(),
+    val categories: List<CategorySummary> = emptyList(),
+    val selectedCategory: String = "Todos",
+    val searchQuery: String = "",
+    val onlyVerified: Boolean = true,
+    val favoriteIds: Set<String> = emptySet(),
+    val activeChannel: Channel? = null,
+    val isFullscreen: Boolean = false,
+    val loadingCatalog: Boolean = false,
+    val catalogError: String? = null,
+    val sourceLabel: String = "Catálogo TV Pato",
+    val epg: Map<String, ChannelEpg> = emptyMap(),
+    val adultUnlocked: Boolean = false,
+    val showPinDialog: Boolean = false,
+    val pendingCategory: String? = null,
+) {
+    val filteredChannels: List<Channel>
+        get() {
+            val base = if (onlyVerified) {
+                val verified = channels.filter { it.verified }
+                if (verified.isNotEmpty()) verified else channels
+            } else {
+                channels
+            }
+            val q = searchQuery.trim().lowercase()
+            return base.filter { ch ->
+                if (!adultUnlocked && ParentalControl.isAdultChannel(ch)) return@filter false
+                if (selectedCategory == "Favoritos" && !favoriteIds.contains(ch.id)) return@filter false
+                if (selectedCategory != "Todos" && selectedCategory != "Favoritos" && ch.group != selectedCategory) {
+                    return@filter false
+                }
+                if (q.isNotEmpty()) {
+                    ch.name.lowercase().contains(q) ||
+                        ch.group.lowercase().contains(q) ||
+                        (ch.country?.lowercase()?.contains(q) == true)
+                } else {
+                    true
+                }
+            }
+        }
+
+    fun getEpgFor(channel: Channel?): ChannelEpg? {
+        val key = channel?.tvgId?.lowercase() ?: return null
+        return epg[key]
+    }
+}
+
+class MainViewModel(application: Application) : AndroidViewModel(application) {
+    val api = TvPatoApi()
+    private val prefs = application.getSharedPreferences("tv_pato_native_prefs", Context.MODE_PRIVATE)
+
+    private val _uiState = MutableStateFlow(loadInitialState())
+    val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
+
+    init {
+        if (_uiState.value.user != null) {
+            loadRegion(_uiState.value.region)
+            loadEpg()
+        }
+    }
+
+    private fun loadInitialState(): MainUiState {
+        val savedUser = prefs.getString("user_username", null)?.let { uname ->
+            AuthUser(
+                id = prefs.getString("user_id", uname) ?: uname,
+                username = uname,
+                displayName = prefs.getString("user_display", uname) ?: uname,
+            )
+        }
+        val favs = prefs.getStringSet("favorite_ids", emptySet()) ?: emptySet()
+        return MainUiState(user = savedUser, favoriteIds = favs)
+    }
+
+    fun dismissSplash() {
+        _uiState.update { it.copy(showSplash = false) }
+    }
+
+    fun login(username: String, password: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(authLoading = true, authError = null) }
+            api.login(username, password)
+                .onSuccess { user ->
+                    saveUser(user)
+                    _uiState.update { it.copy(user = user, authLoading = false, authError = null) }
+                    loadRegion(_uiState.value.region)
+                    loadEpg()
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(authLoading = false, authError = err.message ?: "Error al iniciar sesión")
+                    }
+                }
+        }
+    }
+
+    fun register(username: String, password: String, displayName: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(authLoading = true, authError = null) }
+            api.register(username, password, displayName)
+                .onSuccess { user ->
+                    saveUser(user)
+                    _uiState.update { it.copy(user = user, authLoading = false, authError = null) }
+                    loadRegion(_uiState.value.region)
+                    loadEpg()
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(authLoading = false, authError = err.message ?: "No se pudo registrar")
+                    }
+                }
+        }
+    }
+
+    fun logout() {
+        prefs.edit().remove("user_id").remove("user_username").remove("user_display").apply()
+        _uiState.update {
+            it.copy(
+                user = null,
+                activeChannel = null,
+                isFullscreen = false,
+                adultUnlocked = false,
+            )
+        }
+    }
+
+    private fun saveUser(user: AuthUser) {
+        prefs.edit()
+            .putString("user_id", user.id)
+            .putString("user_username", user.username)
+            .putString("user_display", user.displayName)
+            .apply()
+    }
+
+    fun selectRegion(region: RegionTab) {
+        _uiState.update { it.copy(region = region, selectedCategory = "Todos", searchQuery = "") }
+        loadRegion(region)
+    }
+
+    fun refreshCatalog() {
+        loadRegion(_uiState.value.region)
+    }
+
+    private fun loadRegion(region: RegionTab) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(loadingCatalog = true, catalogError = null) }
+            api.fetchCatalog(region)
+                .onSuccess { res ->
+                    _uiState.update { state ->
+                        val safeFirst = res.channels.firstOrNull { !ParentalControl.isAdultChannel(it) }
+                            ?: res.channels.firstOrNull()
+                        state.copy(
+                            channels = res.channels,
+                            categories = res.categories,
+                            sourceLabel = res.source,
+                            loadingCatalog = false,
+                            catalogError = null,
+                            activeChannel = state.activeChannel ?: safeFirst,
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            loadingCatalog = false,
+                            catalogError = err.message ?: "No se pudo cargar el catálogo",
+                        )
+                    }
+                }
+        }
+    }
+
+    private fun loadEpg() {
+        viewModelScope.launch {
+            val map = api.fetchEpg()
+            if (map.isNotEmpty()) {
+                _uiState.update { it.copy(epg = map) }
+            }
+        }
+    }
+
+    fun selectCategory(category: String) {
+        if (ParentalControl.isAdultCategory(category) && !_uiState.value.adultUnlocked) {
+            _uiState.update { it.copy(showPinDialog = true, pendingCategory = category) }
+            return
+        }
+        _uiState.update { it.copy(selectedCategory = category) }
+    }
+
+    fun verifyPin(pin: String): Boolean {
+        if (pin != ParentalControl.PIN) return false
+        _uiState.update { state ->
+            state.copy(
+                adultUnlocked = true,
+                showPinDialog = false,
+                selectedCategory = state.pendingCategory ?: state.selectedCategory,
+                pendingCategory = null,
+            )
+        }
+        return true
+    }
+
+    fun dismissPinDialog() {
+        _uiState.update { it.copy(showPinDialog = false, pendingCategory = null) }
+    }
+
+    fun lockAdult() {
+        _uiState.update { state ->
+            val safeCategory = if (ParentalControl.isAdultCategory(state.selectedCategory)) "Todos" else state.selectedCategory
+            val safeChannel = if (state.activeChannel != null && ParentalControl.isAdultChannel(state.activeChannel)) {
+                state.channels.firstOrNull { !ParentalControl.isAdultChannel(it) }
+            } else {
+                state.activeChannel
+            }
+            state.copy(adultUnlocked = false, selectedCategory = safeCategory, activeChannel = safeChannel)
+        }
+    }
+
+    fun setSearchQuery(query: String) {
+        _uiState.update { it.copy(searchQuery = query) }
+    }
+
+    fun toggleOnlyVerified() {
+        _uiState.update { it.copy(onlyVerified = !it.onlyVerified) }
+    }
+
+    fun toggleFavorite(channel: Channel) {
+        _uiState.update { state ->
+            val updated = state.favoriteIds.toMutableSet()
+            if (updated.contains(channel.id)) updated.remove(channel.id) else updated.add(channel.id)
+            prefs.edit().putStringSet("favorite_ids", updated).apply()
+            state.copy(favoriteIds = updated)
+        }
+    }
+
+    fun playChannel(channel: Channel) {
+        _uiState.update { it.copy(activeChannel = channel) }
+    }
+
+    fun playNextChannel() {
+        val list = _uiState.value.filteredChannels
+        if (list.isEmpty()) return
+        val idx = list.indexOfFirst { it.id == _uiState.value.activeChannel?.id }
+        val next = list[(idx + 1) % list.size]
+        _uiState.update { it.copy(activeChannel = next) }
+    }
+
+    fun playPrevChannel() {
+        val list = _uiState.value.filteredChannels
+        if (list.isEmpty()) return
+        val idx = list.indexOfFirst { it.id == _uiState.value.activeChannel?.id }.let { if (it < 0) 0 else it }
+        val prev = list[(idx - 1 + list.size) % list.size]
+        _uiState.update { it.copy(activeChannel = prev) }
+    }
+
+    fun setFullscreen(fullscreen: Boolean) {
+        _uiState.update { it.copy(isFullscreen = fullscreen) }
+    }
+}
