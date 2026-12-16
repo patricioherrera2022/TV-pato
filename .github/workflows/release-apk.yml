@@ -28,10 +28,13 @@ jobs:
           java-version: "21"
 
       - name: Decode Release Keystore (if configured in Secrets)
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         shell: bash
         run: |
-          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > tv-pato-android/tv-pato-release.jks
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > tv-pato-android/tv-pato-release.jks
+          fi
 
       - name: Build Signed Release APK
         working-directory: tv-pato-android
