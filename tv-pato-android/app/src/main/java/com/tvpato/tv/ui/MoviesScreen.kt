@@ -312,6 +312,7 @@ private fun MovieDetailDialog(
     val context = LocalContext.current
     val imageLoader = rememberTvPatoImageLoader()
     var showPlayLatinPlayer by remember(movie.id) { mutableStateOf(false) }
+    var showTrailerPlayer by remember(movie.id) { mutableStateOf(false) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -453,12 +454,9 @@ private fun MovieDetailDialog(
                         }
                     }
 
-                    movie.trailerKey?.let { key ->
+                    movie.trailerKey?.let {
                         Button(
-                            onClick = {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$key"))
-                                runCatching { context.startActivity(intent) }
-                            },
+                            onClick = { showTrailerPlayer = true },
                             colors = ButtonDefaults.buttonColors(containerColor = TvPatoColors.RedLive, contentColor = Color.White),
                             modifier = Modifier.tvFocusRing(RoundedCornerShape(12.dp)),
                         ) {
@@ -524,6 +522,14 @@ private fun MovieDetailDialog(
         PlayLatinPlayerDialog(
             movie = movie,
             onDismiss = { showPlayLatinPlayer = false },
+        )
+    }
+
+    if (showTrailerPlayer && !movie.trailerKey.isNullOrBlank()) {
+        TrailerPlayerDialog(
+            title = movie.title,
+            trailerKey = movie.trailerKey,
+            onDismiss = { showTrailerPlayer = false },
         )
     }
 }
@@ -1047,6 +1053,202 @@ private fun PlayLatinPlayerDialog(
                         ) {
                             Icon(Icons.Default.Close, contentDescription = "Cerrar reproductor", tint = Color.White)
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Reproductor de Tráiler oficial de YouTube integrado dentro de TV Pato
+ * (sin salir a la app externa de YouTube ni al navegador).
+ */
+@Composable
+private fun TrailerPlayerDialog(
+    title: String,
+    trailerKey: String,
+    onDismiss: () -> Unit,
+) {
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var isLoading by remember { mutableStateOf(true) }
+    var isPaused by remember { mutableStateOf(false) }
+    val closeFocus = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        runCatching { closeFocus.requestFocus() }
+    }
+
+    fun toggleTrailerPlay() {
+        val cmd = if (isPaused) "playVideo" else "pauseVideo"
+        webViewRef?.evaluateJavascript(
+            "(function(){var f=document.getElementById('yt');if(f&&f.contentWindow){f.contentWindow.postMessage(JSON.stringify({event:'command',func:'$cmd',args:[]}),'*');}})();",
+            null,
+        )
+        isPaused = !isPaused
+    }
+
+    val safeKey = remember(trailerKey) { trailerKey.replace(Regex("[^a-zA-Z0-9_-]"), "") }
+    val embedHtml = remember(safeKey) {
+        """
+        <!doctype html>
+        <html>
+          <head>
+            <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"/>
+            <style>
+              html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden;}
+              iframe{position:fixed;inset:0;width:100%;height:100%;border:0;}
+            </style>
+          </head>
+          <body>
+            <iframe id="yt"
+              src="https://www.youtube.com/embed/$safeKey?autoplay=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&fs=1"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+              allowfullscreen>
+            </iframe>
+          </body>
+        </html>
+        """.trimIndent()
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .onPreviewKeyEvent { ev ->
+                    if (ev.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    when (ev.nativeKeyEvent.keyCode) {
+                        AndroidKeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+                        AndroidKeyEvent.KEYCODE_MEDIA_PLAY,
+                        AndroidKeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                            toggleTrailerPlay()
+                            true
+                        }
+                        AndroidKeyEvent.KEYCODE_BACK -> {
+                            onDismiss()
+                            true
+                        }
+                        else -> false
+                    }
+                },
+        ) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        webViewRef = this
+                        setBackgroundColor(android.graphics.Color.BLACK)
+                        layoutParams = FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                        )
+                        settings.apply {
+                            javaScriptEnabled = true
+                            domStorageEnabled = true
+                            mediaPlaybackRequiresUserGesture = false
+                            javaScriptCanOpenWindowsAutomatically = false
+                            setSupportMultipleWindows(false)
+                            loadWithOverviewMode = true
+                            useWideViewPort = true
+                        }
+                        webViewClient = object : WebViewClient() {
+                            override fun onPageFinished(view: WebView?, url: String?) {
+                                super.onPageFinished(view, url)
+                                isLoading = false
+                            }
+
+                            override fun shouldOverrideUrlLoading(
+                                view: WebView?,
+                                request: android.webkit.WebResourceRequest?,
+                            ): Boolean {
+                                // Mantener siempre dentro de TV Pato sin abrir YouTube externo
+                                return true
+                            }
+                        }
+                        webChromeClient = WebChromeClient()
+                        loadDataWithBaseURL("https://www.youtube.com", embedHtml, "text/html", "UTF-8", null)
+                    }
+                },
+            )
+
+            if (isLoading) {
+                Box(
+                    modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.7f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = TvPatoColors.Cyan, strokeWidth = 3.dp)
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text("Cargando tráiler oficial...", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+
+            // Top bar: Title + Play/Pause + Close (D-Pad friendly)
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color(0xDD060911), Color.Transparent)))
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(TvPatoColors.RedLive)
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    ) {
+                        Text("TRÁILER", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                    Text(
+                        text = title,
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IconButton(
+                        onClick = { toggleTrailerPlay() },
+                        modifier = Modifier
+                            .tvFocusRing(RoundedCornerShape(50))
+                            .clip(RoundedCornerShape(50))
+                            .background(TvPatoColors.Cyan),
+                    ) {
+                        Icon(
+                            imageVector = if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
+                            contentDescription = "Play / Pausa",
+                            tint = TvPatoColors.BgPrimary,
+                        )
+                    }
+
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .focusRequester(closeFocus)
+                            .tvFocusRing(RoundedCornerShape(50))
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0xCCDC2626)),
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = "Cerrar tráiler", tint = Color.White)
                     }
                 }
             }
