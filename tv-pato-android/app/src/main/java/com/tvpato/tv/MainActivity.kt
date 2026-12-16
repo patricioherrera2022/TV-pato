@@ -83,10 +83,8 @@ class MainActivity : ComponentActivity() {
                     }
                     state.user == null -> {
                         LoginScreen(
-                            loading = state.authLoading,
                             error = state.authError,
-                            onLogin = viewModel::login,
-                            onRegister = viewModel::register,
+                            onSubmitPin = viewModel::loginWithPin,
                         )
                     }
                     else -> {
@@ -130,6 +128,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         when (keyCode) {
+            KeyEvent.KEYCODE_MENU -> {
+                // Fire TV Menu button always opens Device Picker so user can never get stuck!
+                viewModel.setFullscreen(false)
+                viewModel.openDevicePicker()
+                return true
+            }
             KeyEvent.KEYCODE_CHANNEL_UP,
             KeyEvent.KEYCODE_PAGE_UP,
             KeyEvent.KEYCODE_MEDIA_NEXT -> {

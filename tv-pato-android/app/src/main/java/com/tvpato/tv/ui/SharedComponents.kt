@@ -2,6 +2,7 @@ package com.tvpato.tv.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -9,9 +10,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -29,6 +34,26 @@ import okhttp3.OkHttpClient
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+/**
+ * Visible D-Pad focus ring for Fire TV Stick across ALL layouts (TV, Mobile, Tablet)
+ * so the user NEVER loses track of the cursor even if they accidentally pick Mobile/Tablet.
+ */
+fun Modifier.tvFocusRing(
+    shape: Shape = RoundedCornerShape(12.dp),
+    focusColor: Color = TvPatoColors.Gold,
+): Modifier = composed {
+    var focused by remember { mutableStateOf(false) }
+    this
+        .scale(if (focused) 1.06f else 1f)
+        .border(
+            width = if (focused) 2.5.dp else 0.dp,
+            color = if (focused) focusColor else Color.Transparent,
+            shape = shape,
+        )
+        .onFocusChanged { focused = it.isFocused }
+        .focusable()
+}
 
 private val FallbackGradients = listOf(
     listOf(Color(0xFF0E7490), Color(0xFF1E3A8A)),

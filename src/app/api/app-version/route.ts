@@ -9,14 +9,14 @@ export const runtime = "nodejs";
  * 2) Actualizá versionCode / changelog acá (o en Environment Variables de Vercel).
  */
 export async function GET() {
-  const versionCode = Number(process.env.ANDROID_LATEST_VERSION_CODE || 3);
-  const versionName = process.env.ANDROID_LATEST_VERSION_NAME || "2.1.1";
+  const versionCode = Number(process.env.ANDROID_LATEST_VERSION_CODE || 4);
+  const versionName = process.env.ANDROID_LATEST_VERSION_NAME || "2.2.0";
   const apkUrl =
     process.env.ANDROID_APK_URL ||
     "https://github.com/patricioherrera2022/TV-pato/releases/latest/download/tv-pato.apk";
   const changelog =
     process.env.ANDROID_CHANGELOG ||
-    "Corrección de reproducción HLS vía proxy (América TV y más canales), sin superposición de botones en errores, OSD de zapping, logos SVG + insignias y sonido Edición Navidad.";
+    "Ingreso rápido solo con PIN 5229, foco D-Pad visible en Celular/Tablet (sin quedar trabado en Fire TV), botón Menú para cambiar de dispositivo y correcciones HLS.";
   const forceUpdate = process.env.ANDROID_FORCE_UPDATE === "true";
 
   return NextResponse.json(

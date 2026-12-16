@@ -102,6 +102,7 @@ fun TabletHomeScreen(
                     val active = state.region == tab
                     Box(
                         modifier = Modifier
+                            .tvFocusRing(RoundedCornerShape(50))
                             .clip(RoundedCornerShape(50))
                             .background(if (active) TvPatoColors.Cyan else TvPatoColors.BgElevated)
                             .clickable { viewModel.selectRegion(tab) }
@@ -122,10 +123,10 @@ fun TabletHomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(clock, color = TvPatoColors.Cyan, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                IconButton(onClick = viewModel::openDevicePicker) {
+                IconButton(onClick = viewModel::openDevicePicker, modifier = Modifier.tvFocusRing(RoundedCornerShape(10.dp))) {
                     Icon(Icons.Default.Devices, contentDescription = "Cambiar dispositivo", tint = TvPatoColors.Gold)
                 }
-                IconButton(onClick = viewModel::logout) {
+                IconButton(onClick = viewModel::logout, modifier = Modifier.tvFocusRing(RoundedCornerShape(10.dp))) {
                     Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Salir", tint = TvPatoColors.TextSecondary)
                 }
             }
@@ -236,6 +237,7 @@ fun TabletHomeScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .tvFocusRing(RoundedCornerShape(12.dp))
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(if (isPlaying) TvPatoColors.BgElevated else Color(0x66060911))
                                     .border(
@@ -321,6 +323,7 @@ fun TabletHomeScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .tvFocusRing(RoundedCornerShape(12.dp))
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(if (isPlaying) TvPatoColors.BgElevated else TvPatoColors.BgSurface)
                                 .border(1.dp, if (isPlaying) TvPatoColors.Cyan else TvPatoColors.Border, RoundedCornerShape(12.dp))
@@ -353,6 +356,7 @@ fun TabletHomeScreen(
 private fun TabletCatChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
+            .tvFocusRing(RoundedCornerShape(10.dp))
             .clip(RoundedCornerShape(10.dp))
             .background(if (selected) TvPatoColors.Cyan else TvPatoColors.BgElevated)
             .clickable(onClick = onClick)

@@ -98,19 +98,19 @@ fun MobileHomeScreen(
                 }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (state.adultUnlocked) {
-                    IconButton(onClick = viewModel::lockAdult) {
+                    IconButton(onClick = viewModel::lockAdult, modifier = Modifier.tvFocusRing(RoundedCornerShape(10.dp))) {
                         Icon(Icons.Default.LockOpen, contentDescription = "Bloquear +18", tint = TvPatoColors.Gold, modifier = Modifier.size(20.dp))
                     }
                 }
-                IconButton(onClick = viewModel::openDevicePicker) {
+                IconButton(onClick = viewModel::openDevicePicker, modifier = Modifier.tvFocusRing(RoundedCornerShape(10.dp))) {
                     Icon(Icons.Default.Devices, contentDescription = "Cambiar dispositivo", tint = TvPatoColors.Cyan, modifier = Modifier.size(20.dp))
                 }
-                IconButton(onClick = viewModel::refreshCatalog) {
+                IconButton(onClick = viewModel::refreshCatalog, modifier = Modifier.tvFocusRing(RoundedCornerShape(10.dp))) {
                     Icon(Icons.Default.Refresh, contentDescription = "Actualizar", tint = Color.White, modifier = Modifier.size(20.dp))
                 }
-                IconButton(onClick = viewModel::logout) {
+                IconButton(onClick = viewModel::logout, modifier = Modifier.tvFocusRing(RoundedCornerShape(10.dp))) {
                     Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Salir", tint = TvPatoColors.TextSecondary, modifier = Modifier.size(20.dp))
                 }
             }
@@ -280,6 +280,7 @@ private fun MobilePill(
 ) {
     Box(
         modifier = Modifier
+            .tvFocusRing(RoundedCornerShape(50))
             .clip(RoundedCornerShape(50))
             .background(if (selected) TvPatoColors.Cyan else TvPatoColors.BgSurface)
             .border(1.dp, if (selected) TvPatoColors.Cyan else TvPatoColors.Border, RoundedCornerShape(50))
@@ -306,6 +307,7 @@ private fun MobileChannelCard(
 ) {
     Column(
         modifier = Modifier
+            .tvFocusRing(RoundedCornerShape(14.dp))
             .clip(RoundedCornerShape(14.dp))
             .background(TvPatoColors.BgSurface)
             .border(
@@ -372,6 +374,7 @@ private fun MobileBottomTab(
 ) {
     Column(
         modifier = Modifier
+            .tvFocusRing(RoundedCornerShape(10.dp))
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 2.dp),

@@ -217,6 +217,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun loginWithPin(pin: String): Boolean {
+        if (pin.trim() != ParentalControl.PIN) {
+            _uiState.update { it.copy(authError = "Código incorrecto") }
+            return false
+        }
+        val localUser = AuthUser(
+            id = "local_pin",
+            username = "tvpato",
+            displayName = "TV Pato",
+        )
+        saveUser(localUser)
+        _uiState.update { it.copy(user = localUser, authLoading = false, authError = null) }
+        loadRegion(_uiState.value.region)
+        loadEpg()
+        return true
+    }
+
     fun logout() {
         prefs.edit().remove("user_id").remove("user_username").remove("user_display").apply()
         _uiState.update {
