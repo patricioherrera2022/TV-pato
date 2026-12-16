@@ -1,20 +1,125 @@
 package com.tvpato.tv.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.ImageLoader
+import coil.compose.SubcomposeAsyncImage
+import coil.decode.SvgDecoder
+import coil.request.ImageRequest
 import kotlinx.coroutines.delay
+import okhttp3.OkHttpClient
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private val FallbackGradients = listOf(
+    listOf(Color(0xFF0E7490), Color(0xFF1E3A8A)),
+    listOf(Color(0xFF0369A1), Color(0xFF312E81)),
+    listOf(Color(0xFF047857), Color(0xFF0F766E)),
+    listOf(Color(0xFF6D28D9), Color(0xFF1D4ED8)),
+    listOf(Color(0xFFB45309), Color(0xFF9A3412)),
+)
+
+private fun channelInitials(name: String): String {
+    val words = name.replace(Regex("[^a-zA-Z0-9\\sáéíóúñÁÉÍÓÚÑ]"), " ")
+        .trim()
+        .split(Regex("\\s+"))
+        .filter { it.isNotBlank() }
+    if (words.isEmpty()) return "TV"
+    if (words.size == 1) return words[0].take(3).uppercase()
+    return (words[0].take(1) + words[1].take(2)).uppercase()
+}
+
+@Composable
+fun rememberTvPatoImageLoader(): ImageLoader {
+    val context = LocalContext.current
+    return remember(context) {
+        val okHttp = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val req = chain.request().newBuilder()
+                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 11; TVPato) AppleWebKit/537.36")
+                    .build()
+                chain.proceed(req)
+            }
+            .build()
+        ImageLoader.Builder(context)
+            .okHttpClient(okHttp)
+            .components { add(SvgDecoder.Factory()) }
+            .crossfade(true)
+            .build()
+    }
+}
+
+@Composable
+fun ChannelLogoBox(
+    name: String,
+    logoUrl: String?,
+    modifier: Modifier = Modifier,
+    fontSize: TextUnit = 14.sp,
+) {
+    val context = LocalContext.current
+    val imageLoader = rememberTvPatoImageLoader()
+    val gradient = remember(name) {
+        val hash = name.fold(0) { acc, c -> acc + c.code }
+        FallbackGradients[hash % FallbackGradients.size]
+    }
+    val initials = remember(name) { channelInitials(name) }
+
+    val fallback: @Composable () -> Unit = {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(10.dp))
+                .background(Brush.linearGradient(gradient))
+                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = initials,
+                color = Color.White,
+                fontSize = fontSize,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 0.5.sp,
+            )
+        }
+    }
+
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        if (logoUrl.isNullOrBlank()) {
+            fallback()
+        } else {
+            SubcomposeAsyncImage(
+                model = ImageRequest.Builder(context)
+                    .data(logoUrl)
+                    .build(),
+                imageLoader = imageLoader,
+                contentDescription = name,
+                contentScale = ContentScale.Fit,
+                loading = { fallback() },
+                error = { fallback() },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
 
 @Composable
 fun rememberLiveClock(): String {

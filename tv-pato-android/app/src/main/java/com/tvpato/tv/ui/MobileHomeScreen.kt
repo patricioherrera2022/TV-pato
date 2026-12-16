@@ -320,16 +320,12 @@ private fun MobileChannelCard(
                 .padding(10.dp),
             contentAlignment = Alignment.Center,
         ) {
-            if (!channel.logo.isNullOrBlank()) {
-                AsyncImage(
-                    model = channel.logo,
-                    contentDescription = channel.name,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(0.75f),
-                )
-            } else {
-                Icon(Icons.Default.LiveTv, contentDescription = null, tint = TvPatoColors.Cyan, modifier = Modifier.size(30.dp))
-            }
+            ChannelLogoBox(
+                name = channel.name,
+                logoUrl = channel.logo,
+                fontSize = 18.sp,
+                modifier = Modifier.size(width = 76.dp, height = 52.dp),
+            )
 
             IconButton(
                 onClick = onToggleFavorite,

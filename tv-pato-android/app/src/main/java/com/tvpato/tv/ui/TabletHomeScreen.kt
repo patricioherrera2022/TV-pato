@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,6 +58,7 @@ fun TabletHomeScreen(
 
     val channels = state.filteredChannels
     val clock = rememberLiveClock()
+    val isLandscape = LocalConfiguration.current.screenWidthDp >= 680
 
     Column(
         modifier = Modifier
@@ -89,7 +91,10 @@ fun TabletHomeScreen(
                 Text("TV Pato Tablet", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
             }
 
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+            ) {
                 items(RegionTab.entries) { tab ->
                     val active = state.region == tab
                     Box(
@@ -123,7 +128,8 @@ fun TabletHomeScreen(
             }
         }
 
-        // Split Pane Body: Left = Player + EPG + Categories, Right = Channel List + Search
+        // Split Pane in Landscape, Stacked in Portrait so names never squeeze
+        if (isLandscape) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
@@ -174,7 +180,10 @@ fun TabletHomeScreen(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+            ) {
                         item {
                             TabletCatChip("Todos", state.selectedCategory == "Todos") { viewModel.selectCategory("Todos") }
                         }
@@ -236,24 +245,12 @@ fun TabletHomeScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(width = 42.dp, height = 28.dp)
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(Color(0xFF060911)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    if (!ch.logo.isNullOrBlank()) {
-                                        AsyncImage(
-                                            model = ch.logo,
-                                            contentDescription = ch.name,
-                                            contentScale = ContentScale.Fit,
-                                            modifier = Modifier.fillMaxSize().padding(2.dp),
-                                        )
-                                    } else {
-                                        Icon(Icons.Default.LiveTv, contentDescription = null, tint = TvPatoColors.Cyan, modifier = Modifier.size(16.dp))
-                                    }
-                                }
+                                ChannelLogoBox(
+                                    name = ch.name,
+                                    logoUrl = ch.logo,
+                                    fontSize = 11.sp,
+                                    modifier = Modifier.size(width = 44.dp, height = 30.dp),
+                                )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = "${idx + 1}. ${ch.name}",
@@ -279,6 +276,60 @@ fun TabletHomeScreen(
                                         modifier = Modifier.size(16.dp),
                                     )
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        } else {
+            // Portrait Tablet Fallback: Player on top + wide channel list below
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                NativeTvPlayer(
+                    channel = state.activeChannel,
+                    epg = state.getEpgFor(state.activeChannel),
+                    api = viewModel.api,
+                    isFavorite = state.activeChannel != null && state.favoriteIds.contains(state.activeChannel.id),
+                    isFullscreen = false,
+                    playPauseToggleSignal = playPauseToggleSignal,
+                    onToggleFavorite = viewModel::toggleFavorite,
+                    onPrevChannel = viewModel::playPrevChannel,
+                    onNextChannel = viewModel::playNextChannel,
+                    onToggleFullscreen = { viewModel.setFullscreen(true) },
+                )
+                OutlinedTextField(
+                    value = state.searchQuery,
+                    onValueChange = viewModel::setSearchQuery,
+                    placeholder = { Text("Buscar canal (${channels.size})...", fontSize = 13.sp) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    itemsIndexed(channels, key = { _, ch -> ch.id }) { idx, ch ->
+                        val isPlaying = state.activeChannel?.id == ch.id
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (isPlaying) TvPatoColors.BgElevated else TvPatoColors.BgSurface)
+                                .border(1.dp, if (isPlaying) TvPatoColors.Cyan else TvPatoColors.Border, RoundedCornerShape(12.dp))
+                                .clickable { viewModel.playChannel(ch) }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            ChannelLogoBox(name = ch.name, logoUrl = ch.logo, fontSize = 11.sp, modifier = Modifier.size(44.dp, 30.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("${idx + 1}. ${ch.name}", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(state.getEpgFor(ch)?.current?.title ?: ch.group, color = TvPatoColors.Cyan, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }

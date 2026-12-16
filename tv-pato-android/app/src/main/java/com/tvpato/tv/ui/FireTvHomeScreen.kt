@@ -131,39 +131,45 @@ fun FireTvHomeScreen(
                     )
                 }
 
-                // Center Pill Bar: Layout Mode Switcher + Regions
-                Row(
+                // Center Pill Bar: Layout Mode Switcher + Regions (scrollable so right controls never clip)
+                LazyRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 10.dp)
                         .clip(RoundedCornerShape(50))
                         .background(Color(0xCC0D1426))
                         .border(1.dp, TvPatoColors.Border, RoundedCornerShape(50))
                         .padding(horizontal = 8.dp, vertical = 5.dp),
                 ) {
-                    TvTopPill(
-                        label = "Guía 3 Col",
-                        icon = Icons.AutoMirrored.Filled.ViewList,
-                        selected = state.tvLayoutStyle == TvLayoutStyle.GUIDE_3COL,
-                        accent = TvPatoColors.Cyan,
-                        onClick = { viewModel.setTvLayoutStyle(TvLayoutStyle.GUIDE_3COL) },
-                    )
-                    TvTopPill(
-                        label = "Filas TV",
-                        icon = Icons.Default.GridView,
-                        selected = state.tvLayoutStyle == TvLayoutStyle.ROWS_CAROUSEL,
-                        accent = TvPatoColors.Gold,
-                        onClick = { viewModel.setTvLayoutStyle(TvLayoutStyle.ROWS_CAROUSEL) },
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .height(20.dp)
-                            .background(TvPatoColors.Border),
-                    )
-
-                    RegionTab.entries.forEach { tab ->
+                    item {
+                        TvTopPill(
+                            label = "Guía 3 Col",
+                            icon = Icons.AutoMirrored.Filled.ViewList,
+                            selected = state.tvLayoutStyle == TvLayoutStyle.GUIDE_3COL,
+                            accent = TvPatoColors.Cyan,
+                            onClick = { viewModel.setTvLayoutStyle(TvLayoutStyle.GUIDE_3COL) },
+                        )
+                    }
+                    item {
+                        TvTopPill(
+                            label = "Filas TV",
+                            icon = Icons.Default.GridView,
+                            selected = state.tvLayoutStyle == TvLayoutStyle.ROWS_CAROUSEL,
+                            accent = TvPatoColors.Gold,
+                            onClick = { viewModel.setTvLayoutStyle(TvLayoutStyle.ROWS_CAROUSEL) },
+                        )
+                    }
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(20.dp)
+                                .background(TvPatoColors.Border),
+                        )
+                    }
+                    items(RegionTab.entries) { tab ->
                         TvTopPill(
                             label = tab.label,
                             icon = null,
@@ -381,24 +387,12 @@ private fun FireTvThreeColumnGuide(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(width = 40.dp, height = 28.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color(0xFF060911)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (!ch.logo.isNullOrBlank()) {
-                            AsyncImage(
-                                model = ch.logo,
-                                contentDescription = ch.name,
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.fillMaxSize().padding(2.dp),
-                            )
-                        } else {
-                            Icon(Icons.Default.LiveTv, contentDescription = null, tint = TvPatoColors.Cyan, modifier = Modifier.size(16.dp))
-                        }
-                    }
+                    ChannelLogoBox(
+                        name = ch.name,
+                        logoUrl = ch.logo,
+                        fontSize = 10.sp,
+                        modifier = Modifier.size(width = 42.dp, height = 28.dp),
+                    )
 
                     Text(
                         text = "${index + 1}. ${ch.name}",
@@ -427,7 +421,7 @@ private fun FireTvThreeColumnGuide(
             modifier = Modifier
                 .weight(0.44f)
                 .fillMaxHeight(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             NativeTvPlayer(
                 channel = state.activeChannel,
@@ -440,17 +434,18 @@ private fun FireTvThreeColumnGuide(
                 onPrevChannel = viewModel::playPrevChannel,
                 onNextChannel = viewModel::playNextChannel,
                 onToggleFullscreen = { viewModel.setFullscreen(true) },
+                modifier = Modifier.weight(0.60f),
             )
 
             // Info + Fullscreen Card
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
-                    .clip(RoundedCornerShape(16.dp))
+                    .weight(0.40f)
+                    .clip(RoundedCornerShape(14.dp))
                     .background(Color(0xCC0B1120))
-                    .border(1.dp, TvPatoColors.Border, RoundedCornerShape(16.dp))
-                    .padding(14.dp),
+                    .border(1.dp, TvPatoColors.Border, RoundedCornerShape(14.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column {
@@ -459,35 +454,25 @@ private fun FireTvThreeColumnGuide(
                     Text(
                         text = active?.name ?: "Seleccioná un canal",
                         color = Color.White,
-                        fontSize = 18.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = epg?.current?.title?.let { "AHORA: $it" }
-                            ?: "${active?.group ?: "TV en Vivo"} · ${channels.size} canales disponibles",
+                            ?: "${active?.group ?: "TV en Vivo"} · ${channels.size} canales",
                         color = TvPatoColors.Cyan,
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    epg?.next?.title?.let { nextTitle ->
-                        Text(
-                            text = "A continuación: $nextTitle",
-                            color = TvPatoColors.TextSecondary,
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
                 }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     TvActionButton(
@@ -498,7 +483,7 @@ private fun FireTvThreeColumnGuide(
                         modifier = Modifier.weight(1f),
                     )
                     TvActionButton(
-                        label = "Siguiente (CH+)",
+                        label = "CH+",
                         icon = Icons.Default.SkipNext,
                         primary = false,
                         onClick = viewModel::playNextChannel,
@@ -651,25 +636,15 @@ private fun KrakenTvChannelTile(
             .padding(14.dp),
         contentAlignment = Alignment.Center,
     ) {
-        if (!channel.logo.isNullOrBlank()) {
-            AsyncImage(
-                model = channel.logo,
-                contentDescription = channel.name,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxWidth(0.78f)
-                    .fillMaxHeight(0.72f),
-            )
-        } else {
-            Text(
-                text = channel.name,
-                color = Color.White,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        ChannelLogoBox(
+            name = channel.name,
+            logoUrl = channel.logo,
+            fontSize = 22.sp,
+            modifier = Modifier
+                .fillMaxWidth(0.68f)
+                .fillMaxHeight(0.64f)
+                .padding(bottom = 10.dp),
+        )
 
         Text(
             text = channel.name,
