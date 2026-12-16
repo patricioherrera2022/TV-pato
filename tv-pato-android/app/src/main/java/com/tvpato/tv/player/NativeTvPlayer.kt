@@ -37,11 +37,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -147,8 +149,29 @@ fun NativeTvPlayer(
             )
             .setDefaultRequestProperties(headersMap)
 
-        val mediaSource = DefaultMediaSourceFactory(dataSourceFactory)
-            .createMediaSource(MediaItem.fromUri(activeUrl))
+        val rawUrl = candidateUrls.getOrNull(mirrorIdx).orEmpty()
+        val isLikelyHls = !channel?.isRadio.let { it == true } && (
+            rawUrl.contains(".m3u8", ignoreCase = true) ||
+                rawUrl.contains("m3u8", ignoreCase = true) ||
+                rawUrl.contains("/hls/", ignoreCase = true) ||
+                useProxy
+            )
+
+        val mediaItem = MediaItem.Builder()
+            .setUri(activeUrl)
+            .apply {
+                if (isLikelyHls) setMimeType(MimeTypes.APPLICATION_M3U8)
+            }
+            .build()
+
+        val mediaSource = if (isLikelyHls) {
+            HlsMediaSource.Factory(dataSourceFactory)
+                .setAllowChunklessPreparation(true)
+                .createMediaSource(mediaItem)
+        } else {
+            DefaultMediaSourceFactory(dataSourceFactory)
+                .createMediaSource(mediaItem)
+        }
 
         exoPlayer.setMediaSource(mediaSource)
         exoPlayer.prepare()
@@ -326,9 +349,9 @@ fun NativeTvPlayer(
                 }
             }
 
-            // Controls & Zapping OSD Overlay
+            // Controls & Zapping OSD Overlay (hidden during Error Overlay so buttons never overlap)
             AnimatedVisibility(
-                visible = (showOverlay || !isPlaying) && !showChannelDrawer,
+                visible = (showOverlay || !isPlaying) && !showChannelDrawer && errorMsg == null,
                 enter = fadeIn(),
                 exit = fadeOut(),
                 modifier = Modifier.fillMaxSize(),
