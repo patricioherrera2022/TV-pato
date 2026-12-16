@@ -145,36 +145,39 @@ export function Header({
           {REGION_TABS.map((tab) => {
             const active = activeView === "live" && region === tab.key;
             return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => {
-                  onChangeView("live");
-                  setRegion(tab.key);
-                }}
-                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-                  active
-                    ? "bg-gradient-to-r from-cyan-500 to-sky-500 text-slate-950 shadow-[0_0_14px_rgba(0,216,255,0.35)]"
-                    : "text-slate-300 hover:bg-slate-800/70 hover:text-white"
-                }`}
-              >
-                {tab.icon}
-                <span>{tab.label}</span>
-              </button>
+              <React.Fragment key={tab.key}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChangeView("live");
+                    setRegion(tab.key);
+                  }}
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                    active
+                      ? "bg-gradient-to-r from-cyan-500 to-sky-500 text-slate-950 shadow-[0_0_14px_rgba(0,216,255,0.35)]"
+                      : "text-slate-300 hover:bg-slate-800/70 hover:text-white"
+                  }`}
+                >
+                  {tab.icon}
+                  <span>{tab.label}</span>
+                </button>
+                {tab.key === "ar" && (
+                  <button
+                    type="button"
+                    onClick={() => onChangeView("movies")}
+                    className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                      activeView === "movies"
+                        ? "bg-gradient-to-r from-cyan-500 to-sky-500 text-slate-950 shadow-[0_0_14px_rgba(0,216,255,0.35)]"
+                        : "text-slate-300 hover:bg-slate-800/70 hover:text-white"
+                    }`}
+                  >
+                    <Film className="h-3.5 w-3.5" />
+                    <span>Películas 2K</span>
+                  </button>
+                )}
+              </React.Fragment>
             );
           })}
-          <button
-            type="button"
-            onClick={() => onChangeView("movies")}
-            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-              activeView === "movies"
-                ? "bg-gradient-to-r from-cyan-500 to-sky-500 text-slate-950 shadow-[0_0_14px_rgba(0,216,255,0.35)]"
-                : "text-slate-300 hover:bg-slate-800/70 hover:text-white"
-            }`}
-          >
-            <Film className="h-3.5 w-3.5" />
-            <span>Películas 2K</span>
-          </button>
         </nav>
 
         {/* Search Input */}
@@ -287,36 +290,39 @@ export function Header({
         {REGION_TABS.map((tab) => {
           const active = activeView === "live" && region === tab.key;
           return (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => {
-                onChangeView("live");
-                setRegion(tab.key);
-              }}
-              className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-                active
-                  ? "bg-gradient-to-r from-cyan-500 to-sky-500 text-slate-950 shadow-[0_0_12px_rgba(0,216,255,0.3)]"
-                  : "border border-slate-800/80 bg-[#0d1321] text-slate-300 hover:text-white"
-              }`}
-            >
-              {tab.icon}
-              <span>{tab.shortLabel}</span>
-            </button>
+            <React.Fragment key={tab.key}>
+              <button
+                type="button"
+                onClick={() => {
+                  onChangeView("live");
+                  setRegion(tab.key);
+                }}
+                className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                  active
+                    ? "bg-gradient-to-r from-cyan-500 to-sky-500 text-slate-950 shadow-[0_0_12px_rgba(0,216,255,0.3)]"
+                    : "border border-slate-800/80 bg-[#0d1321] text-slate-300 hover:text-white"
+                }`}
+              >
+                {tab.icon}
+                <span>{tab.shortLabel}</span>
+              </button>
+              {tab.key === "ar" && (
+                <button
+                  type="button"
+                  onClick={() => onChangeView("movies")}
+                  className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                    activeView === "movies"
+                      ? "bg-gradient-to-r from-cyan-500 to-sky-500 text-slate-950 shadow-[0_0_12px_rgba(0,216,255,0.3)]"
+                      : "border border-slate-800/80 bg-[#0d1321] text-slate-300 hover:text-white"
+                  }`}
+                >
+                  <Film className="h-3.5 w-3.5" />
+                  <span>Películas 2K</span>
+                </button>
+              )}
+            </React.Fragment>
           );
         })}
-        <button
-          type="button"
-          onClick={() => onChangeView("movies")}
-          className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-            activeView === "movies"
-              ? "bg-gradient-to-r from-cyan-500 to-sky-500 text-slate-950 shadow-[0_0_12px_rgba(0,216,255,0.3)]"
-              : "border border-slate-800/80 bg-[#0d1321] text-slate-300 hover:text-white"
-          }`}
-        >
-          <Film className="h-3.5 w-3.5" />
-          <span>Películas 2K</span>
-        </button>
       </div>
     </header>
   );
