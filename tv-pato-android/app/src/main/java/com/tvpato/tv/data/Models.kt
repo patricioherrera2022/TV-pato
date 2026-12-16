@@ -1,5 +1,16 @@
 package com.tvpato.tv.data
 
+enum class DeviceProfile(val key: String, val title: String, val subtitle: String) {
+    FIRE_TV("fire_tv", "Fire TV Stick / Smart TV", "Control remoto, Guía 3 columnas y Filas TV"),
+    MOBILE("mobile", "Celular Android", "Táctil con barra inferior y pantalla completa horizontal"),
+    TABLET("tablet", "Tablet", "Vista dividida panorámica con lista lateral"),
+}
+
+enum class TvLayoutStyle(val key: String, val label: String) {
+    GUIDE_3COL("guide", "Guía 3 Col"),
+    ROWS_CAROUSEL("rows", "Filas TV"),
+}
+
 enum class RegionTab(val key: String, val label: String) {
     FEATURED("featured", "Destacados"),
     AR("ar", "Argentina"),

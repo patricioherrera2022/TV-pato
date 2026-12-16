@@ -13,6 +13,9 @@ import kotlinx.coroutines.launch
 
 data class MainUiState(
     val showSplash: Boolean = true,
+    val selectedDevice: DeviceProfile? = null,
+    val showDevicePicker: Boolean = false,
+    val tvLayoutStyle: TvLayoutStyle = TvLayoutStyle.GUIDE_3COL,
     val user: AuthUser? = null,
     val authLoading: Boolean = false,
     val authError: String? = null,
@@ -87,7 +90,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         val favs = prefs.getStringSet("favorite_ids", emptySet()) ?: emptySet()
-        return MainUiState(user = savedUser, favoriteIds = favs)
+        val savedDevice = prefs.getString("device_profile", null)?.let { key ->
+            DeviceProfile.entries.firstOrNull { it.key == key }
+        }
+        val savedTvStyle = prefs.getString("tv_layout_style", null)?.let { key ->
+            TvLayoutStyle.entries.firstOrNull { it.key == key }
+        } ?: TvLayoutStyle.GUIDE_3COL
+        return MainUiState(
+            selectedDevice = savedDevice,
+            showDevicePicker = savedDevice == null,
+            tvLayoutStyle = savedTvStyle,
+            user = savedUser,
+            favoriteIds = favs,
+        )
+    }
+
+    fun selectDevice(profile: DeviceProfile) {
+        prefs.edit().putString("device_profile", profile.key).apply()
+        _uiState.update { it.copy(selectedDevice = profile, showDevicePicker = false) }
+    }
+
+    fun openDevicePicker() {
+        _uiState.update { it.copy(showDevicePicker = true) }
+    }
+
+    fun setTvLayoutStyle(style: TvLayoutStyle) {
+        prefs.edit().putString("tv_layout_style", style.key).apply()
+        _uiState.update { it.copy(tvLayoutStyle = style) }
     }
 
     fun dismissSplash() {

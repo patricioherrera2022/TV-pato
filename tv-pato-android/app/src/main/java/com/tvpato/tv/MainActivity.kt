@@ -17,9 +17,13 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.tvpato.tv.data.DeviceProfile
 import com.tvpato.tv.ui.ChristmasSplashScreen
-import com.tvpato.tv.ui.HomeScreen
+import com.tvpato.tv.ui.DevicePickerScreen
+import com.tvpato.tv.ui.FireTvHomeScreen
 import com.tvpato.tv.ui.LoginScreen
+import com.tvpato.tv.ui.MobileHomeScreen
+import com.tvpato.tv.ui.TabletHomeScreen
 import com.tvpato.tv.ui.TvPatoTheme
 
 class MainActivity : ComponentActivity() {
@@ -59,13 +63,22 @@ class MainActivity : ComponentActivity() {
             TvPatoTheme {
                 val state by viewModel.uiState.collectAsState()
 
-                LaunchedEffect(state.isFullscreen) {
-                    applyFullscreenSystemBars(state.isFullscreen)
+                LaunchedEffect(state.isFullscreen, state.selectedDevice) {
+                    applySystemBarsAndOrientation(
+                        fullscreen = state.isFullscreen,
+                        device = state.selectedDevice,
+                    )
                 }
 
                 when {
                     state.showSplash -> {
                         ChristmasSplashScreen(onFinished = viewModel::dismissSplash)
+                    }
+                    state.showDevicePicker || state.selectedDevice == null -> {
+                        DevicePickerScreen(
+                            currentDevice = state.selectedDevice,
+                            onSelectDevice = viewModel::selectDevice,
+                        )
                     }
                     state.user == null -> {
                         LoginScreen(
@@ -76,11 +89,23 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     else -> {
-                        HomeScreen(
-                            state = state,
-                            viewModel = viewModel,
-                            playPauseToggleSignal = playPauseSignal.intValue,
-                        )
+                        when (state.selectedDevice) {
+                            DeviceProfile.FIRE_TV -> FireTvHomeScreen(
+                                state = state,
+                                viewModel = viewModel,
+                                playPauseToggleSignal = playPauseSignal.intValue,
+                            )
+                            DeviceProfile.TABLET -> TabletHomeScreen(
+                                state = state,
+                                viewModel = viewModel,
+                                playPauseToggleSignal = playPauseSignal.intValue,
+                            )
+                            DeviceProfile.MOBILE, null -> MobileHomeScreen(
+                                state = state,
+                                viewModel = viewModel,
+                                playPauseToggleSignal = playPauseSignal.intValue,
+                            )
+                        }
                     }
                 }
             }
@@ -111,9 +136,9 @@ class MainActivity : ComponentActivity() {
         return super.onKeyDown(keyCode, event)
     }
 
-    private fun applyFullscreenSystemBars(fullscreen: Boolean) {
+    private fun applySystemBarsAndOrientation(fullscreen: Boolean, device: DeviceProfile?) {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
-        if (fullscreen) {
+        if (fullscreen || device == DeviceProfile.FIRE_TV) {
             controller.systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller.hide(WindowInsetsCompat.Type.systemBars())
