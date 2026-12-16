@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Versión del release (ej. v2.1.0)"
+        description: "Versión del release (ej. v2.4.0)"
         required: false
-        default: "v2.1.0"
+        default: "v2.4.0"
 
 permissions:
   contents: write

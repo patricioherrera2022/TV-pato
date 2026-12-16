@@ -9,14 +9,14 @@ export const runtime = "nodejs";
  * 2) Actualizá versionCode / changelog acá (o en Environment Variables de Vercel).
  */
 export async function GET() {
-  const versionCode = Number(process.env.ANDROID_LATEST_VERSION_CODE || 5);
-  const versionName = process.env.ANDROID_LATEST_VERSION_NAME || "2.3.0";
+  const versionCode = Number(process.env.ANDROID_LATEST_VERSION_CODE || 6);
+  const versionName = process.env.ANDROID_LATEST_VERSION_NAME || "2.4.0";
   const apkUrl =
     process.env.ANDROID_APK_URL ||
     "https://patotvvv-lyart.vercel.app/downloads/tv-pato.apk";
   const changelog =
     process.env.ANDROID_CHANGELOG ||
-    "Nueva sección Películas nativa (después de Argentina) en Fire TV, Celular y Tablet con cartelera TMDB, géneros, tráilers y «Dónde ver en Argentina».";
+    "Reproducción de películas con el reproductor estándar de PlayLatin (https://playlatinsrc.co/movie/{id}) integrado en la app, con pantalla completa y selector de idioma.";
   const forceUpdate = process.env.ANDROID_FORCE_UPDATE === "true";
 
   return NextResponse.json(

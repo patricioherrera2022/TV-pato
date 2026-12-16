@@ -2,6 +2,13 @@ package com.tvpato.tv.ui
 
 import android.content.Intent
 import android.net.Uri
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
@@ -286,6 +294,7 @@ private fun MovieDetailDialog(
 ) {
     val context = LocalContext.current
     val imageLoader = rememberTvPatoImageLoader()
+    var showPlayLatinPlayer by remember(movie.id) { mutableStateOf(false) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -410,8 +419,23 @@ private fun MovieDetailDialog(
                     LinearProgressIndicator(color = TvPatoColors.Cyan, modifier = Modifier.fillMaxWidth())
                 }
 
-                // Actions: Trailer + Close
+                // Actions: Play (PlayLatin) + Trailer + Close
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (movie.tmdbId != null) {
+                        Button(
+                            onClick = { showPlayLatinPlayer = true },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = TvPatoColors.Cyan,
+                                contentColor = TvPatoColors.BgPrimary,
+                            ),
+                            modifier = Modifier.tvFocusRing(RoundedCornerShape(12.dp)),
+                        ) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Reproducir", fontWeight = FontWeight.ExtraBold)
+                        }
+                    }
+
                     movie.trailerKey?.let { key ->
                         Button(
                             onClick = {
@@ -474,6 +498,127 @@ private fun MovieDetailDialog(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+
+    if (showPlayLatinPlayer && movie.tmdbId != null) {
+        PlayLatinPlayerDialog(
+            movie = movie,
+            onDismiss = { showPlayLatinPlayer = false },
+        )
+    }
+}
+
+/**
+ * Reproductor estándar de PlayLatin mediante WebView:
+ * https://playlatinsrc.co/movie/{id}
+ */
+@Composable
+private fun PlayLatinPlayerDialog(
+    movie: MovieItem,
+    onDismiss: () -> Unit,
+) {
+    val url = "https://playlatinsrc.co/movie/${movie.tmdbId}"
+    var customView by remember { mutableStateOf<View?>(null) }
+    var customViewCallback by remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black),
+        ) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        layoutParams = FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                        )
+                        setBackgroundColor(android.graphics.Color.BLACK)
+                        settings.apply {
+                            javaScriptEnabled = true
+                            domStorageEnabled = true
+                            mediaPlaybackRequiresUserGesture = false
+                            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                            loadWithOverviewMode = true
+                            useWideViewPort = true
+                            builtInZoomControls = false
+                            displayZoomControls = false
+                        }
+                        webViewClient = WebViewClient()
+                        webChromeClient = object : WebChromeClient() {
+                            override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+                                customView = view
+                                customViewCallback = callback
+                            }
+
+                            override fun onHideCustomView() {
+                                customView = null
+                                customViewCallback = null
+                            }
+                        }
+                        loadUrl(url)
+                    }
+                },
+                update = { webView ->
+                    if (webView.url != url) {
+                        webView.loadUrl(url)
+                    }
+                },
+            )
+
+            // Native fullscreen video overlay (when the iframe requests fullscreen)
+            customView?.let { view ->
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        FrameLayout(ctx).apply {
+                            setBackgroundColor(android.graphics.Color.BLACK)
+                        }
+                    },
+                    update = { container ->
+                        // Re-parent safely: the custom view may still be attached
+                        // to the WebView's internal container.
+                        (view.parent as? ViewGroup)?.removeView(view)
+                        if (container.childCount == 0 || container.getChildAt(0) !== view) {
+                            container.removeAllViews()
+                            container.addView(
+                                view,
+                                FrameLayout.LayoutParams(
+                                    FrameLayout.LayoutParams.MATCH_PARENT,
+                                    FrameLayout.LayoutParams.MATCH_PARENT,
+                                ),
+                            )
+                        }
+                    },
+                )
+            }
+
+            // Close button (hidden while native fullscreen video is active)
+            if (customView == null) {
+                IconButton(
+                    onClick = {
+                        customViewCallback?.onCustomViewHidden()
+                        onDismiss()
+                    },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(12.dp)
+                        .tvFocusRing(RoundedCornerShape(50))
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0xBB060911)),
+                ) {
+                    Icon(Icons.Default.Close, contentDescription = "Cerrar reproductor", tint = Color.White)
                 }
             }
         }
