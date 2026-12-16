@@ -59,6 +59,7 @@ import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.tvpato.tv.MainUiState
 import com.tvpato.tv.MainViewModel
+import com.tvpato.tv.data.AdBlocker
 import com.tvpato.tv.data.MOVIE_GENRES
 import com.tvpato.tv.data.MovieItem
 
@@ -750,6 +751,8 @@ private fun PlayLatinPlayerDialog(
                         settings.apply {
                             javaScriptEnabled = true
                             domStorageEnabled = true
+                            javaScriptCanOpenWindowsAutomatically = false
+                            setSupportMultipleWindows(false)
                             mediaPlaybackRequiresUserGesture = false
                             mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                             loadWithOverviewMode = true
@@ -759,15 +762,37 @@ private fun PlayLatinPlayerDialog(
                             cacheMode = WebSettings.LOAD_DEFAULT
                             allowFileAccess = true
                             allowContentAccess = false
-                            // Habilitar autoplay para video
-                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
-                                mediaPlaybackRequiresUserGesture = false
-                            }
                         }
-                        // WebViewClient para monitorear carga y errores
+                        val initialHost = runCatching { Uri.parse(url).host }.getOrNull()
+                        // WebViewClient con bloqueo de anuncios, popups y redirecciones externas (estilo Brave)
                         webViewClient = object : WebViewClient() {
-                            override fun onPageFinished(view: WebView?, url: String?) {
-                                super.onPageFinished(view, url)
+                            override fun shouldInterceptRequest(
+                                view: WebView?,
+                                request: android.webkit.WebResourceRequest?,
+                            ): android.webkit.WebResourceResponse? {
+                                val reqUrl = request?.url?.toString()
+                                if (AdBlocker.isAdRequest(reqUrl)) {
+                                    return AdBlocker.emptyResponse()
+                                }
+                                return super.shouldInterceptRequest(view, request)
+                            }
+
+                            override fun shouldOverrideUrlLoading(
+                                view: WebView?,
+                                request: android.webkit.WebResourceRequest?,
+                            ): Boolean {
+                                val targetUrl = request?.url?.toString()
+                                // Bloquear popups, anuncios y redirecciones a dominios externos
+                                if (AdBlocker.isAdRequest(targetUrl)) return true
+                                if (request?.isForMainFrame == true && !AdBlocker.isAllowedNavigation(targetUrl, initialHost)) {
+                                    return true
+                                }
+                                return false
+                            }
+
+                            override fun onPageFinished(view: WebView?, finishedUrl: String?) {
+                                super.onPageFinished(view, finishedUrl)
+                                view?.evaluateJavascript(AdBlocker.ANTI_POPUP_JS, null)
                                 webViewLoaded = true
                                 webViewError = null
                             }
