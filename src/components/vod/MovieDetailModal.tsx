@@ -58,6 +58,7 @@ export function MovieDetailModal({
   if (!movie) return null;
 
   const hasOwnStream = Boolean(movie.streamUrl);
+  const canPlay = hasOwnStream || Boolean(movie.tmdbId);
 
   return (
     <div
@@ -172,7 +173,7 @@ export function MovieDetailModal({
 
           {/* Primary Actions */}
           <div className="flex flex-wrap items-center gap-2.5 border-t border-slate-800/80 pt-4">
-            {hasOwnStream && (
+            {canPlay && (
               <button
                 type="button"
                 onClick={() => onPlayStream(movie)}

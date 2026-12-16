@@ -88,6 +88,7 @@ export function VodPlayerModal({
   const [useProxy, setUseProxy] = useState(false);
   const [subtitleUrl, setSubtitleUrl] = useState<string | null>(null);
   const [subtitlesEnabled, setSubtitlesEnabled] = useState(true);
+  const [iframeLoaded, setIframeLoaded] = useState(false);
 
   const handleSubtitleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -124,6 +125,7 @@ export function VodPlayerModal({
     setCurrentLevel(-1);
     setActiveLabel(null);
     setError(null);
+    setIframeLoaded(false);
   }, [movie]);
 
   useEffect(() => {
@@ -272,7 +274,7 @@ export function VodPlayerModal({
   const togglePlay = useCallback(() => {
     const v = videoRef.current;
     if (!v) return;
-    if (v.paused) v.play().catch(() => {});
+    if (v.paused) v.play().catch(() => { });
     else v.pause();
     revealControls();
   }, [revealControls]);
@@ -335,6 +337,76 @@ export function VodPlayerModal({
   }, [movie, onClose, togglePlay, seekBy, toggleFullscreen]);
 
   if (!movie) return null;
+
+  // TMDB movies (no custom stream attached) are played through the PlayLatin
+  // standard iframe player: https://playlatinsrc.co/movie/{id}
+  const playLatinId = movie.tmdbId ? String(movie.tmdbId) : null;
+  const usePlayLatin = Boolean(playLatinId && !movie.streamUrl);
+
+  if (usePlayLatin && playLatinId) {
+    return (
+      <div
+        ref={containerRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Reproduciendo película ${movie.title}`}
+        className="fixed inset-0 z-50 flex flex-col bg-black"
+      >
+        <iframe
+          src={`https://playlatinsrc.co/movie/${playLatinId}`}
+          title={movie.title}
+          allowFullScreen
+          allow="autoplay; fullscreen; picture-in-picture"
+          onLoad={() => setIframeLoaded(true)}
+          className="h-full w-full border-0"
+        />
+
+        {!iframeLoaded && (
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-black/70">
+            <Loader2 className="h-11 w-11 animate-spin text-cyan-400" />
+            <p className="mt-3 text-xs font-bold uppercase tracking-widest text-cyan-200">
+              Cargando reproductor...
+            </p>
+          </div>
+        )}
+
+        {/* Top Bar (pointer-events-none so the iframe's own controls stay clickable) */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-3 bg-gradient-to-b from-black/90 via-black/50 to-transparent px-5 py-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Cerrar reproductor"
+              className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-xl border border-slate-700 bg-slate-900/80 text-white hover:border-cyan-400/60"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </button>
+            <div className="min-w-0">
+              <h2 className="truncate text-base font-extrabold text-white">
+                {movie.title}
+              </h2>
+              <p className="text-xs text-slate-400">
+                {movie.genre} · {movie.year}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            title={isFullscreen ? "Salir de pantalla completa" : "Pantalla completa"}
+            className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-xl border border-slate-700 bg-slate-900/80 text-white hover:border-cyan-400/60"
+          >
+            {isFullscreen ? (
+              <Minimize className="h-5 w-5" />
+            ) : (
+              <Maximize className="h-5 w-5" />
+            )}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const qualityBtnLabel =
     currentLevel === -1
@@ -402,9 +474,8 @@ export function VodPlayerModal({
       {/* Top Bar */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-3 bg-gradient-to-b from-black/90 via-black/50 to-transparent px-5 py-4 transition-opacity duration-300 ${
-          showControls || !playing ? "opacity-100" : "pointer-events-none opacity-0"
-        }`}
+        className={`absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-3 bg-gradient-to-b from-black/90 via-black/50 to-transparent px-5 py-4 transition-opacity duration-300 ${showControls || !playing ? "opacity-100" : "pointer-events-none opacity-0"
+          }`}
       >
         <div className="flex min-w-0 items-center gap-3">
           <button
@@ -430,9 +501,8 @@ export function VodPlayerModal({
       {/* Bottom Cinema Controls */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black/95 via-black/75 to-transparent px-5 pb-5 pt-10 transition-opacity duration-300 ${
-          showControls || !playing ? "opacity-100" : "pointer-events-none opacity-0"
-        }`}
+        className={`absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black/95 via-black/75 to-transparent px-5 pb-5 pt-10 transition-opacity duration-300 ${showControls || !playing ? "opacity-100" : "pointer-events-none opacity-0"
+          }`}
       >
         {/* Scrubber */}
         <div className="mb-3 flex items-center gap-3">
@@ -524,11 +594,10 @@ export function VodPlayerModal({
             {/* Subtitles (.srt / .vtt) */}
             <label
               title="Cargar subtítulos (.srt o .vtt)"
-              className={`flex cursor-pointer items-center gap-1 rounded-xl border px-2.5 py-2 text-xs font-bold transition-colors ${
-                subtitleUrl && subtitlesEnabled
-                  ? "border-cyan-400/60 bg-cyan-500/20 text-cyan-300"
-                  : "border-slate-700/80 bg-slate-900/80 text-slate-200 hover:border-cyan-400/50"
-              }`}
+              className={`flex cursor-pointer items-center gap-1 rounded-xl border px-2.5 py-2 text-xs font-bold transition-colors ${subtitleUrl && subtitlesEnabled
+                ? "border-cyan-400/60 bg-cyan-500/20 text-cyan-300"
+                : "border-slate-700/80 bg-slate-900/80 text-slate-200 hover:border-cyan-400/50"
+                }`}
             >
               <Subtitles className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">CC</span>
@@ -572,11 +641,10 @@ export function VodPlayerModal({
                         setSpeed(s);
                         setShowSpeedMenu(false);
                       }}
-                      className={`block w-full rounded-lg px-3 py-1.5 text-left text-xs font-semibold ${
-                        speed === s
-                          ? "bg-cyan-500/20 text-cyan-300"
-                          : "text-slate-300 hover:bg-slate-800"
-                      }`}
+                      className={`block w-full rounded-lg px-3 py-1.5 text-left text-xs font-semibold ${speed === s
+                        ? "bg-cyan-500/20 text-cyan-300"
+                        : "text-slate-300 hover:bg-slate-800"
+                        }`}
                     >
                       {s}x
                     </button>
@@ -611,11 +679,10 @@ export function VodPlayerModal({
                         if (hlsRef.current) hlsRef.current.currentLevel = -1;
                         setShowQualityMenu(false);
                       }}
-                      className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
-                        currentLevel === -1
-                          ? "bg-cyan-500/20 text-cyan-300"
-                          : "text-slate-300 hover:bg-slate-800"
-                      }`}
+                      className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-semibold ${currentLevel === -1
+                        ? "bg-cyan-500/20 text-cyan-300"
+                        : "text-slate-300 hover:bg-slate-800"
+                        }`}
                     >
                       <span>Automática</span>
                     </button>
@@ -628,11 +695,10 @@ export function VodPlayerModal({
                           if (hlsRef.current) hlsRef.current.currentLevel = lvl.index;
                           setShowQualityMenu(false);
                         }}
-                        className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
-                          currentLevel === lvl.index
-                            ? "bg-cyan-500/20 text-cyan-300"
-                            : "text-slate-300 hover:bg-slate-800"
-                        }`}
+                        className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-semibold ${currentLevel === lvl.index
+                          ? "bg-cyan-500/20 text-cyan-300"
+                          : "text-slate-300 hover:bg-slate-800"
+                          }`}
                       >
                         <span>{lvl.label}</span>
                         <span className="text-[10px] text-slate-500">
