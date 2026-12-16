@@ -31,6 +31,17 @@ export function ChristmasSplash() {
       // Ignore storage errors in restricted WebViews
     }
 
+    let audio: HTMLAudioElement | null = null;
+    try {
+      audio = new Audio("/audio/tv-pato-intro.wav");
+      audio.volume = 0.85;
+      audio.play().catch(() => {
+        // Browsers may block unmuted audio before first gesture; native APK plays freely
+      });
+    } catch {
+      // Ignore audio errors
+    }
+
     const fadeTimer = setTimeout(() => setFading(true), 4200);
     const hideTimer = setTimeout(() => setVisible(false), 4750);
 
@@ -46,6 +57,10 @@ export function ChristmasSplash() {
       clearTimeout(fadeTimer);
       clearTimeout(hideTimer);
       window.removeEventListener("keydown", onKey);
+      if (audio) {
+        audio.pause();
+        audio.currentTime = 0;
+      }
     };
   }, []);
 

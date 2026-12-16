@@ -1,5 +1,6 @@
 package com.tvpato.tv.ui
 
+import android.media.MediaPlayer
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -22,6 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -86,6 +88,24 @@ fun ChristmasSplashScreen(onFinished: () -> Unit) {
         ),
         label = "snow_tick",
     )
+
+    val context = LocalContext.current
+
+    // Play signature TV Pato cinematic intro sound ("Ta-Dum!" + Christmas sparkle)
+    DisposableEffect(Unit) {
+        val mp = runCatching {
+            MediaPlayer.create(context, R.raw.tv_pato_intro)?.apply {
+                setVolume(0.95f, 0.95f)
+                start()
+            }
+        }.getOrNull()
+        onDispose {
+            runCatching {
+                if (mp?.isPlaying == true) mp.stop()
+                mp?.release()
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         delay(4200)

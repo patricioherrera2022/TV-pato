@@ -14,7 +14,6 @@ android {
         versionCode = 1
         versionName = "2.0.0"
 
-        setProperty("archivesBaseName", "TV-Pato-v$versionName")
         buildConfigField("String", "API_BASE_URL", "\"https://patotvvv-lyart.vercel.app\"")
     }
 
@@ -37,6 +36,10 @@ android {
         compose = true
         buildConfig = true
     }
+}
+
+base {
+    archivesName.set("TV-Pato-v2.0.0")
 }
 
 dependencies {
