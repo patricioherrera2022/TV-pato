@@ -2,7 +2,9 @@ package com.tvpato.tv.ui
 
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
 import android.view.KeyEvent as AndroidKeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
@@ -33,12 +35,19 @@ import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -547,8 +556,36 @@ private fun PlayLatinPlayerDialog(
     var loadStartTime by remember(loadKey) { mutableStateOf(System.currentTimeMillis()) }
     var webViewProgress by remember(loadKey) { mutableStateOf(0) }
     var webViewRef by remember(loadKey) { mutableStateOf<WebView?>(null) }
-    var showTvControls by remember { mutableStateOf(true) }
+    var showTvControls by remember { mutableStateOf(false) }
     var controlsBump by remember { mutableIntStateOf(0) }
+
+    // Virtual TV Mouse Cursor for Fire TV Stick / Smart TV D-Pad
+    var containerSize by remember { mutableStateOf(IntSize.Zero) }
+    var cursorX by remember { mutableFloatStateOf(0.5f) } // Normalized 0..1 (starts dead-center on Play!)
+    var cursorY by remember { mutableFloatStateOf(0.5f) }
+    var showCursor by remember { mutableStateOf(true) }
+    var cursorBump by remember { mutableIntStateOf(0) }
+    val rootFocus = remember { FocusRequester() }
+
+    LaunchedEffect(Unit) {
+        runCatching { rootFocus.requestFocus() }
+    }
+
+    fun dispatchNativeTap(xNorm: Float, yNorm: Float) {
+        val targetView: View = customView ?: webViewRef ?: return
+        val w = targetView.width.takeIf { it > 0 } ?: containerSize.width
+        val h = targetView.height.takeIf { it > 0 } ?: containerSize.height
+        if (w <= 0 || h <= 0) return
+        val px = (xNorm * w).coerceIn(1f, (w - 1).toFloat())
+        val py = (yNorm * h).coerceIn(1f, (h - 1).toFloat())
+        val now = SystemClock.uptimeMillis()
+        val down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, px, py, 0)
+        val up = MotionEvent.obtain(now, now + 45, MotionEvent.ACTION_UP, px, py, 0)
+        targetView.dispatchTouchEvent(down)
+        targetView.dispatchTouchEvent(up)
+        down.recycle()
+        up.recycle()
+    }
 
     fun evalVideoJs(js: String) {
         webViewRef?.evaluateJavascript(js, null)
@@ -560,6 +597,14 @@ private fun PlayLatinPlayerDialog(
 
     fun seekVideoBy(deltaSec: Int) {
         evalVideoJs("(function(){var v=document.querySelector('video');if(v){v.currentTime=Math.max(0,(v.currentTime||0)+($deltaSec));}})();")
+    }
+
+    // Auto-hide virtual cursor after 4s of inactivity so it never distracts during playback
+    LaunchedEffect(showCursor, cursorBump, webViewLoaded) {
+        if (showCursor && webViewLoaded && webViewError == null) {
+            delay(4000)
+            showCursor = false
+        }
     }
 
     // Auto-hide Smart TV remote overlay bar after 5s of inactivity
@@ -607,38 +652,68 @@ private fun PlayLatinPlayerDialog(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black)
+                .onSizeChanged { containerSize = it }
+                .focusRequester(rootFocus)
+                .tvFocusRing(RoundedCornerShape(0.dp), Color.Transparent)
                 .onPreviewKeyEvent { keyEvent ->
                     if (keyEvent.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                     val code = keyEvent.nativeKeyEvent.keyCode
+                    val step = if (keyEvent.nativeKeyEvent.repeatCount > 3) 0.045f else 0.025f
                     when (code) {
+                        AndroidKeyEvent.KEYCODE_DPAD_UP -> {
+                            cursorY = (cursorY - step).coerceIn(0.02f, 0.98f)
+                            showCursor = true
+                            cursorBump++
+                            true
+                        }
+                        AndroidKeyEvent.KEYCODE_DPAD_DOWN -> {
+                            cursorY = (cursorY + step).coerceIn(0.02f, 0.98f)
+                            showCursor = true
+                            cursorBump++
+                            true
+                        }
+                        AndroidKeyEvent.KEYCODE_DPAD_LEFT -> {
+                            cursorX = (cursorX - step).coerceIn(0.02f, 0.98f)
+                            showCursor = true
+                            cursorBump++
+                            true
+                        }
+                        AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> {
+                            cursorX = (cursorX + step).coerceIn(0.02f, 0.98f)
+                            showCursor = true
+                            cursorBump++
+                            true
+                        }
+                        AndroidKeyEvent.KEYCODE_DPAD_CENTER,
+                        AndroidKeyEvent.KEYCODE_ENTER -> {
+                            if (webViewError != null) {
+                                loadKey += 1
+                            } else {
+                                showCursor = true
+                                cursorBump++
+                                dispatchNativeTap(cursorX, cursorY)
+                            }
+                            true
+                        }
                         AndroidKeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
                         AndroidKeyEvent.KEYCODE_MEDIA_PLAY,
                         AndroidKeyEvent.KEYCODE_MEDIA_PAUSE -> {
                             toggleVideoPlayback()
-                            showTvControls = true
-                            controlsBump++
+                            dispatchNativeTap(0.5f, 0.5f)
                             true
                         }
                         AndroidKeyEvent.KEYCODE_MEDIA_REWIND -> {
                             seekVideoBy(-10)
-                            showTvControls = true
-                            controlsBump++
                             true
                         }
                         AndroidKeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
                             seekVideoBy(10)
-                            showTvControls = true
-                            controlsBump++
                             true
                         }
-                        AndroidKeyEvent.KEYCODE_DPAD_UP,
-                        AndroidKeyEvent.KEYCODE_DPAD_DOWN,
-                        AndroidKeyEvent.KEYCODE_DPAD_LEFT,
-                        AndroidKeyEvent.KEYCODE_DPAD_RIGHT,
                         AndroidKeyEvent.KEYCODE_MENU -> {
-                            showTvControls = true
+                            showTvControls = !showTvControls
                             controlsBump++
-                            false
+                            true
                         }
                         AndroidKeyEvent.KEYCODE_BACK -> {
                             if (customView != null) {
@@ -646,8 +721,12 @@ private fun PlayLatinPlayerDialog(
                                 customView = null
                                 customViewCallback = null
                                 true
+                            } else if (showTvControls) {
+                                showTvControls = false
+                                true
                             } else {
-                                false
+                                onDismiss()
+                                true
                             }
                         }
                         else -> false
@@ -661,8 +740,8 @@ private fun PlayLatinPlayerDialog(
                 factory = { ctx ->
                     WebView(ctx).apply {
                         webViewRef = this
-                        isFocusable = true
-                        isFocusableInTouchMode = true
+                        isFocusable = false
+                        isFocusableInTouchMode = false
                         layoutParams = FrameLayout.LayoutParams(
                             FrameLayout.LayoutParams.MATCH_PARENT,
                             FrameLayout.LayoutParams.MATCH_PARENT,
@@ -808,7 +887,49 @@ private fun PlayLatinPlayerDialog(
                 )
             }
 
-            // Smart TV / Fire TV Remote Control Overlay Bar (D-Pad accessible)
+            // Virtual Fire TV / Smart TV Pointer Overlay (starts centered over Play button!)
+            if (showCursor && containerSize.width > 0 && containerSize.height > 0 && webViewLoaded && webViewError == null) {
+                val cursorSizePx = with(LocalDensity.current) { 26.dp.toPx() }
+                val offsetX = (cursorX * containerSize.width - cursorSizePx / 2f).roundToInt()
+                val offsetY = (cursorY * containerSize.height - cursorSizePx / 2f).roundToInt()
+
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset(offsetX, offsetY) }
+                        .size(26.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(TvPatoColors.Cyan.copy(alpha = 0.32f))
+                        .border(2.5.dp, Color.White, RoundedCornerShape(50)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(TvPatoColors.Cyan),
+                    )
+                }
+
+                // Subtle bottom-center Fire TV remote hint while cursor is visible
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 14.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0xBB060911))
+                        .border(1.dp, TvPatoColors.Cyan.copy(alpha = 0.4f), RoundedCornerShape(50))
+                        .padding(horizontal = 14.dp, vertical = 5.dp),
+                ) {
+                    Text(
+                        text = "⬆⬇⬅➡ Mover puntero · OK Tocar · Atrás Salir",
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+
+            // Smart TV / Fire TV Remote Control Overlay Bar (toggle with Menu button or touch)
             if (showTvControls || !webViewLoaded) {
                 Row(
                     modifier = Modifier

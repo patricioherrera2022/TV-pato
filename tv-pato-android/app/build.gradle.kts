@@ -30,8 +30,8 @@ android {
         applicationId = "com.tvpato.tv"
         minSdk = 24
         targetSdk = 37
-        versionCode = 8
-        versionName = "2.4.2"
+        versionCode = 9
+        versionName = "2.4.3"
 
         buildConfigField("String", "API_BASE_URL", "\"https://patotvvv-lyart.vercel.app\"")
     }
@@ -74,7 +74,7 @@ android {
 }
 
 base {
-    archivesName.set("TV-Pato-v2.4.2")
+    archivesName.set("TV-Pato-v2.4.3")
 }
 
 dependencies {
