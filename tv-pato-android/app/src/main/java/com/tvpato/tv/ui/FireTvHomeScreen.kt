@@ -49,7 +49,7 @@ fun FireTvHomeScreen(
     viewModel: MainViewModel,
     playPauseToggleSignal: Int,
 ) {
-    // Fullscreen ExoPlayer takes 100% of the TV screen
+    // Fullscreen ExoPlayer takes 100% of the TV screen with Zapping OSD + Side Mini-Guide
     if (state.isFullscreen && state.activeChannel != null) {
         NativeTvPlayer(
             channel = state.activeChannel,
@@ -62,6 +62,9 @@ fun FireTvHomeScreen(
             onPrevChannel = viewModel::playPrevChannel,
             onNextChannel = viewModel::playNextChannel,
             onToggleFullscreen = { viewModel.setFullscreen(false) },
+            channels = state.filteredChannels,
+            epgMap = state.epg,
+            onSelectChannel = viewModel::playChannel,
         )
         return
     }

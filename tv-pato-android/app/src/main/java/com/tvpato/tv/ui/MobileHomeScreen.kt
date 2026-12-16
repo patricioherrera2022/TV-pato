@@ -55,6 +55,9 @@ fun MobileHomeScreen(
             onPrevChannel = viewModel::playPrevChannel,
             onNextChannel = viewModel::playNextChannel,
             onToggleFullscreen = { viewModel.setFullscreen(false) },
+            channels = state.filteredChannels,
+            epgMap = state.epg,
+            onSelectChannel = viewModel::playChannel,
         )
         return
     }

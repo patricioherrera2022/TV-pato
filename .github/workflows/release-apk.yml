@@ -1,0 +1,62 @@
+name: Build & Release TV Pato Android APK
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Versión del release (ej. v2.1.0)"
+        required: false
+        default: "v2.1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Decode Release Keystore (if configured in Secrets)
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        shell: bash
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > tv-pato-android/tv-pato-release.jks
+
+      - name: Build Signed Release APK
+        working-directory: tv-pato-android
+        env:
+          KEYSTORE_PATH: tv-pato-release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Prepare tv-pato.apk artifact
+        run: |
+          APK_FILE=$(ls -t tv-pato-android/app/build/outputs/apk/release/*.apk | head -n 1)
+          cp "$APK_FILE" tv-pato.apk
+          ls -lh tv-pato.apk
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
+          name: "TV Pato ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}"
+          body: |
+            Nueva versión nativa de **TV Pato** para Android y Amazon Fire TV Stick.
+            Instalable directamente desde la app mediante el actualizador integrado.
+          files: tv-pato.apk
+          make_latest: true

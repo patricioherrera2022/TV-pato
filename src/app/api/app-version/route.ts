@@ -5,18 +5,18 @@ export const runtime = "nodejs";
 /**
  * Endpoint de control de versiones para el APK nativo (tv-pato-android).
  * Para lanzar una actualización a todos tus usuarios:
- * 1) Subí el nuevo APK a GitHub Releases (o cualquier URL HTTPS directa).
- * 2) Actualizá ANDROID_LATEST_VERSION_CODE (o los valores por defecto acá abajo).
+ * 1) Push de un tag vX.Y.Z → GitHub Actions compila y publica tv-pato.apk en Releases.
+ * 2) Actualizá versionCode / changelog acá (o en Environment Variables de Vercel).
  */
 export async function GET() {
-  const versionCode = Number(process.env.ANDROID_LATEST_VERSION_CODE || 1);
-  const versionName = process.env.ANDROID_LATEST_VERSION_NAME || "2.0.0";
+  const versionCode = Number(process.env.ANDROID_LATEST_VERSION_CODE || 2);
+  const versionName = process.env.ANDROID_LATEST_VERSION_NAME || "2.1.0";
   const apkUrl =
     process.env.ANDROID_APK_URL ||
     "https://github.com/patricioherrera2022/TV-pato/releases/latest/download/tv-pato.apk";
   const changelog =
     process.env.ANDROID_CHANGELOG ||
-    "Nueva interfaz Fire TV Stick (Guía 3 Columnas + Filas TV), selector de dispositivo, reproductor ExoPlayer y pantalla de carga Edición Navidad.";
+    "Zapping OSD en pantalla completa con progreso EPG, mini-guía lateral transparente, logos SVG + insignias y sonido de inicio Edición Navidad.";
   const forceUpdate = process.env.ANDROID_FORCE_UPDATE === "true";
 
   return NextResponse.json(
