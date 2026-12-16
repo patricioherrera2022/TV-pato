@@ -193,4 +193,27 @@ class TvPatoApi {
             }
         }.getOrDefault(emptyMap())
     }
+
+    suspend fun fetchAppVersion(): AppUpdateInfo? = withContext(Dispatchers.IO) {
+        runCatching {
+            val req = Request.Builder()
+                .url("$baseUrl/api/app-version")
+                .get()
+                .build()
+            client.newCall(req).execute().use { res ->
+                if (!res.isSuccessful) return@runCatching null
+                val json = JSONObject(res.body?.string().orEmpty())
+                val code = json.optInt("versionCode", 0)
+                val apkUrl = json.optString("apkUrl", "")
+                if (code <= 0 || apkUrl.isBlank()) return@runCatching null
+                AppUpdateInfo(
+                    versionCode = code,
+                    versionName = json.optString("versionName", "$code"),
+                    apkUrl = apkUrl,
+                    changelog = json.optString("changelog", "Hay una nueva versión de TV Pato disponible."),
+                    forceUpdate = json.optBoolean("forceUpdate", false),
+                )
+            }
+        }.getOrNull()
+    }
 }

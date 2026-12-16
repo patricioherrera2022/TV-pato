@@ -18,6 +18,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.tvpato.tv.data.DeviceProfile
+import com.tvpato.tv.ui.AppUpdateDialog
 import com.tvpato.tv.ui.ChristmasSplashScreen
 import com.tvpato.tv.ui.DevicePickerScreen
 import com.tvpato.tv.ui.FireTvHomeScreen
@@ -107,6 +108,21 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
+                }
+
+                // In-App OTA Update Dialog (shows over Home/Login once splash finishes)
+                val update = state.availableUpdate
+                if (!state.showSplash && update != null) {
+                    AppUpdateDialog(
+                        versionName = update.versionName,
+                        changelog = update.changelog,
+                        forceUpdate = update.forceUpdate,
+                        downloading = state.updateDownloading,
+                        progress = state.updateProgress,
+                        statusMessage = state.updateStatusMessage,
+                        onStartDownload = viewModel::startInAppUpdate,
+                        onDismiss = viewModel::dismissUpdateDialog,
+                    )
                 }
             }
         }

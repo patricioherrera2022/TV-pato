@@ -99,3 +99,90 @@ fun ParentalPinDialog(
         },
     )
 }
+
+@Composable
+fun AppUpdateDialog(
+    versionName: String,
+    changelog: String,
+    forceUpdate: Boolean,
+    downloading: Boolean,
+    progress: Float,
+    statusMessage: String?,
+    onStartDownload: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = { if (!forceUpdate && !downloading) onDismiss() },
+        containerColor = TvPatoColors.BgSurface,
+        title = {
+            Column {
+                Text(
+                    text = "Nueva actualización disponible",
+                    color = Color.White,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 18.sp,
+                )
+                Text(
+                    text = "TV Pato v$versionName",
+                    color = TvPatoColors.Cyan,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                )
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = changelog,
+                    color = TvPatoColors.TextPrimary,
+                    fontSize = 13.sp,
+                )
+
+                if (downloading) {
+                    LinearProgressIndicator(
+                        progress = { progress.coerceIn(0f, 1f) },
+                        color = TvPatoColors.Cyan,
+                        trackColor = TvPatoColors.BgElevated,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        text = "${(progress * 100).toInt()}% descargado...",
+                        color = TvPatoColors.Cyan,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+
+                if (!statusMessage.isNullOrBlank()) {
+                    Text(
+                        text = statusMessage,
+                        color = TvPatoColors.Gold,
+                        fontSize = 12.sp,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onStartDownload,
+                enabled = !downloading,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = TvPatoColors.Cyan,
+                    contentColor = TvPatoColors.BgPrimary,
+                ),
+            ) {
+                Text(
+                    text = if (downloading) "Descargando..." else "Descargar e instalar",
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            }
+        },
+        dismissButton = {
+            if (!forceUpdate && !downloading) {
+                TextButton(onClick = onDismiss) {
+                    Text("Más tarde", color = TvPatoColors.TextSecondary)
+                }
+            }
+        },
+    )
+}

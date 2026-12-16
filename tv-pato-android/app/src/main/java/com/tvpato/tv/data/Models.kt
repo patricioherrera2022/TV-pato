@@ -70,3 +70,11 @@ data class AuthUser(
     val username: String,
     val displayName: String,
 )
+
+data class AppUpdateInfo(
+    val versionCode: Int,
+    val versionName: String,
+    val apkUrl: String,
+    val changelog: String,
+    val forceUpdate: Boolean = false,
+)

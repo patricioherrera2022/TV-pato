@@ -35,6 +35,10 @@ data class MainUiState(
     val adultUnlocked: Boolean = false,
     val showPinDialog: Boolean = false,
     val pendingCategory: String? = null,
+    val availableUpdate: AppUpdateInfo? = null,
+    val updateDownloading: Boolean = false,
+    val updateProgress: Float = 0f,
+    val updateStatusMessage: String? = null,
 ) {
     val filteredChannels: List<Channel>
         get() {
@@ -75,9 +79,63 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
     init {
+        checkForAppUpdate()
         if (_uiState.value.user != null) {
             loadRegion(_uiState.value.region)
             loadEpg()
+        }
+    }
+
+    fun checkForAppUpdate() {
+        viewModelScope.launch {
+            val remote = api.fetchAppVersion() ?: return@launch
+            if (remote.versionCode > BuildConfig.VERSION_CODE) {
+                _uiState.update { it.copy(availableUpdate = remote, updateStatusMessage = null) }
+            }
+        }
+    }
+
+    fun dismissUpdateDialog() {
+        val update = _uiState.value.availableUpdate
+        if (update?.forceUpdate == true || _uiState.value.updateDownloading) return
+        _uiState.update { it.copy(availableUpdate = null, updateStatusMessage = null) }
+    }
+
+    fun startInAppUpdate() {
+        val update = _uiState.value.availableUpdate ?: return
+        if (_uiState.value.updateDownloading) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    updateDownloading = true,
+                    updateProgress = 0f,
+                    updateStatusMessage = "Descargando actualización v${update.versionName}...",
+                )
+            }
+            val appCtx = getApplication<Application>()
+            ApkUpdater.downloadApk(appCtx, update.apkUrl) { progress ->
+                _uiState.update { it.copy(updateProgress = progress) }
+            }.onSuccess { apkFile ->
+                val launched = ApkUpdater.launchInstaller(appCtx, apkFile)
+                _uiState.update {
+                    it.copy(
+                        updateDownloading = false,
+                        updateProgress = 1f,
+                        updateStatusMessage = if (launched) {
+                            "Descarga lista. Tocá «Instalar» en la ventana del sistema."
+                        } else {
+                            "Habilitá «Instalar apps desconocidas» para TV Pato y volvé a tocar Actualizar."
+                        },
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        updateDownloading = false,
+                        updateStatusMessage = err.message ?: "Error al descargar la actualización",
+                    )
+                }
+            }
         }
     }
 
