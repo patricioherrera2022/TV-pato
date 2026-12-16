@@ -24,8 +24,18 @@ export function detectDeviceFromUA(): DeviceMode {
 
   // Amazon Fire TV Stick / Fire TV Cube / Silk TV / Android TV / Google TV / Smart TV
   const fireTvRegex =
-    /\b(AFT[A-Z0-9]{1,4}|Fire\s?TV|FireTV|Silk|AmazonWebAppPlatform|Android\s?TV|GoogleTV|SmartTV|SMART-TV|Tizen|Web0S|BRAVIA|MIBOX|SHIELD)\b/i;
+    /\b(AFT[A-Z0-9]{1,5}|Fire\s?TV|FireTV|Silk|AmazonWebAppPlatform|Android\s?TV|GoogleTV|SmartTV|SMART-TV|Tizen|Web0S|BRAVIA|MIBOX|SHIELD)\b/i;
   if (fireTvRegex.test(ua)) {
+    return "firetv";
+  }
+
+  // Android WebView running on a TV (large screen without coarse touch pointer)
+  if (
+    /Android/i.test(ua) &&
+    window.innerWidth >= 960 &&
+    typeof window.matchMedia === "function" &&
+    !window.matchMedia("(pointer: coarse)").matches
+  ) {
     return "firetv";
   }
 
