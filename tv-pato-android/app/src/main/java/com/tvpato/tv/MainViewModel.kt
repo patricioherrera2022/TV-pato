@@ -44,10 +44,18 @@ data class MainUiState(
     val showPinDialog: Boolean = false,
     val pendingCategory: String? = null,
     val availableUpdate: AppUpdateInfo? = null,
+    val remoteVersionName: String? = null,
+    val versionChecked: Boolean = false,
     val updateDownloading: Boolean = false,
     val updateProgress: Float = 0f,
     val updateStatusMessage: String? = null,
 ) {
+    val installedVersionName: String
+        get() = BuildConfig.VERSION_NAME
+    val installedVersionCode: Int
+        get() = BuildConfig.VERSION_CODE
+    val isUpToDate: Boolean
+        get() = versionChecked && availableUpdate == null
     val filteredChannels: List<Channel>
         get() {
             val base = if (onlyVerified) {
@@ -96,9 +104,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun checkForAppUpdate() {
         viewModelScope.launch {
-            val remote = api.fetchAppVersion() ?: return@launch
-            if (remote.versionCode > BuildConfig.VERSION_CODE) {
-                _uiState.update { it.copy(availableUpdate = remote, updateStatusMessage = null) }
+            val remote = api.fetchAppVersion()
+            if (remote == null) {
+                _uiState.update { it.copy(versionChecked = false) }
+                return@launch
+            }
+            val hasNewer = remote.versionCode > BuildConfig.VERSION_CODE
+            _uiState.update {
+                it.copy(
+                    versionChecked = true,
+                    remoteVersionName = remote.versionName,
+                    availableUpdate = if (hasNewer) remote else null,
+                    updateStatusMessage = null,
+                )
             }
         }
     }

@@ -9,8 +9,8 @@ export const runtime = "nodejs";
  * 2) Actualizá versionCode / changelog acá (o en Environment Variables de Vercel).
  */
 export async function GET() {
-  const versionCode = Number(process.env.ANDROID_LATEST_VERSION_CODE || 6);
-  const versionName = process.env.ANDROID_LATEST_VERSION_NAME || "2.4.0";
+  const versionCode = Number(process.env.ANDROID_LATEST_VERSION_CODE || 7);
+  const versionName = process.env.ANDROID_LATEST_VERSION_NAME || "2.4.1";
   const apkUrl =
     process.env.ANDROID_APK_URL ||
     "https://patotvvv-lyart.vercel.app/downloads/tv-pato.apk";

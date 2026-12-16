@@ -73,17 +73,31 @@ class MainActivity : ComponentActivity() {
 
                 when {
                     state.showSplash -> {
-                        ChristmasSplashScreen(onFinished = viewModel::dismissSplash)
+                        ChristmasSplashScreen(
+                            installedVersion = state.installedVersionName,
+                            versionChecked = state.versionChecked,
+                            hasUpdate = state.availableUpdate != null,
+                            remoteVersion = state.remoteVersionName,
+                            onFinished = viewModel::dismissSplash,
+                        )
                     }
                     state.showDevicePicker || state.selectedDevice == null -> {
                         DevicePickerScreen(
                             currentDevice = state.selectedDevice,
+                            installedVersion = state.installedVersionName,
+                            versionChecked = state.versionChecked,
+                            hasUpdate = state.availableUpdate != null,
+                            remoteVersion = state.remoteVersionName,
                             onSelectDevice = viewModel::selectDevice,
                         )
                     }
                     state.user == null -> {
                         LoginScreen(
                             error = state.authError,
+                            installedVersion = state.installedVersionName,
+                            versionChecked = state.versionChecked,
+                            hasUpdate = state.availableUpdate != null,
+                            remoteVersion = state.remoteVersionName,
                             onSubmitPin = viewModel::loginWithPin,
                         )
                     }

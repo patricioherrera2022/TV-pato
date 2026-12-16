@@ -95,7 +95,12 @@ fun MobileHomeScreen(
                 )
                 Column {
                     Text("TV Pato", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                    Text(state.user?.displayName ?: "Móvil", color = TvPatoColors.TextSecondary, fontSize = 10.sp)
+                    Text(
+                        text = if (state.isUpToDate) "v${state.installedVersionName} · ✓ Al día" else "v${state.installedVersionName}",
+                        color = if (state.isUpToDate) TvPatoColors.Emerald else TvPatoColors.TextSecondary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             }
 

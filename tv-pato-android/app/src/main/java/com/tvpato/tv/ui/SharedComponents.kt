@@ -316,3 +316,48 @@ fun AppUpdateDialog(
         },
     )
 }
+
+@Composable
+fun VersionStatusBadge(
+    installedVersion: String,
+    versionChecked: Boolean,
+    hasUpdate: Boolean,
+    remoteVersion: String?,
+    modifier: Modifier = Modifier,
+) {
+    val (bg, border, textColor, statusText) = when {
+        hasUpdate -> listOf(
+            TvPatoColors.Gold.copy(alpha = 0.18f),
+            TvPatoColors.Gold.copy(alpha = 0.55f),
+            TvPatoColors.Gold,
+            "v$installedVersion · Nueva v${remoteVersion ?: ""} disponible",
+        )
+        versionChecked -> listOf(
+            TvPatoColors.Emerald.copy(alpha = 0.16f),
+            TvPatoColors.Emerald.copy(alpha = 0.5f),
+            TvPatoColors.Emerald,
+            "v$installedVersion · ✓ Actualizado",
+        )
+        else -> listOf(
+            TvPatoColors.BgSurface.copy(alpha = 0.85f),
+            TvPatoColors.Border,
+            TvPatoColors.TextSecondary,
+            "v$installedVersion · Verificando...",
+        )
+    }
+
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(bg as Color)
+            .border(1.dp, border as Color, RoundedCornerShape(50))
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+    ) {
+        Text(
+            text = statusText as String,
+            color = textColor as Color,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}

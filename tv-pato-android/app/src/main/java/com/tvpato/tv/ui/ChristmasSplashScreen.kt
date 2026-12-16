@@ -44,7 +44,13 @@ private data class SnowParticle(
 )
 
 @Composable
-fun ChristmasSplashScreen(onFinished: () -> Unit) {
+fun ChristmasSplashScreen(
+    installedVersion: String,
+    versionChecked: Boolean,
+    hasUpdate: Boolean,
+    remoteVersion: String?,
+    onFinished: () -> Unit,
+) {
     val snowflakes = remember {
         listOf(
             SnowParticle(0.06f, 0.22f, 4f, 0.0f, 0.7f),
@@ -246,6 +252,14 @@ fun ChristmasSplashScreen(onFinished: () -> Unit) {
                         ),
                 )
             }
+            Spacer(modifier = Modifier.height(14.dp))
+
+            VersionStatusBadge(
+                installedVersion = installedVersion,
+                versionChecked = versionChecked,
+                hasUpdate = hasUpdate,
+                remoteVersion = remoteVersion,
+            )
         }
     }
 }

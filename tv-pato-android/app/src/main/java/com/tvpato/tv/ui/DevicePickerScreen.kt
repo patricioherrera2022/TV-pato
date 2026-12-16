@@ -39,6 +39,10 @@ import com.tvpato.tv.data.DeviceProfile
 @Composable
 fun DevicePickerScreen(
     currentDevice: DeviceProfile?,
+    installedVersion: String,
+    versionChecked: Boolean,
+    hasUpdate: Boolean,
+    remoteVersion: String?,
     onSelectDevice: (DeviceProfile) -> Unit,
 ) {
     val config = LocalConfiguration.current
@@ -178,6 +182,14 @@ fun DevicePickerScreen(
                 color = TvPatoColors.TextSecondary.copy(alpha = 0.75f),
                 fontSize = 11.sp,
                 textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+
+            VersionStatusBadge(
+                installedVersion = installedVersion,
+                versionChecked = versionChecked,
+                hasUpdate = hasUpdate,
+                remoteVersion = remoteVersion,
             )
         }
     }

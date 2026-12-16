@@ -205,15 +205,15 @@ fun FireTvHomeScreen(
                 ) {
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
-                            text = "Hola, ${state.user?.displayName ?: "TV Pato"}",
+                            text = "TV Pato v${state.installedVersionName}",
                             color = Color.White,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            text = clock,
-                            color = TvPatoColors.Cyan,
-                            fontSize = 12.sp,
+                            text = if (state.isUpToDate) "$clock · ✓ Al día" else clock,
+                            color = if (state.isUpToDate) TvPatoColors.Emerald else TvPatoColors.Cyan,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
                         )
                     }

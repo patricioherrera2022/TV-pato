@@ -36,6 +36,10 @@ import com.tvpato.tv.R
 @Composable
 fun LoginScreen(
     error: String?,
+    installedVersion: String,
+    versionChecked: Boolean,
+    hasUpdate: Boolean,
+    remoteVersion: String?,
     onSubmitPin: (String) -> Boolean,
 ) {
     var pin by remember { mutableStateOf("") }
@@ -224,6 +228,15 @@ fun LoginScreen(
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            VersionStatusBadge(
+                installedVersion = installedVersion,
+                versionChecked = versionChecked,
+                hasUpdate = hasUpdate,
+                remoteVersion = remoteVersion,
+            )
         }
     }
 }

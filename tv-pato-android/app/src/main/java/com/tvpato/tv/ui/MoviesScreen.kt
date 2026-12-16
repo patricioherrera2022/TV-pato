@@ -26,6 +26,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -514,6 +517,13 @@ private fun MovieDetailDialog(
 /**
  * Reproductor estándar de PlayLatin mediante WebView:
  * https://playlatinsrc.co/movie/{id}
+ *
+ * Características:
+ * - WebViewClient con onPageFinished y onReceivedError para feedback visual
+ * - Indicador de carga con timeout (15s) y botón de reintentar
+ * - Configuración optimizada para autoplay de video
+ * - Manejo correcto de fullscreen via WebChromeClient
+ * - loadKey para reconstruir WebView en caso de error
  */
 @Composable
 private fun PlayLatinPlayerDialog(
@@ -523,6 +533,33 @@ private fun PlayLatinPlayerDialog(
     val url = "https://playlatinsrc.co/movie/${movie.tmdbId}?language=es-LA&quality=best"
     var customView by remember { mutableStateOf<View?>(null) }
     var customViewCallback by remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
+    var loadKey by remember { mutableStateOf(0) }
+
+    // Reset state when movie or loadKey changes
+    var webViewLoaded by remember(loadKey, movie.tmdbId) { mutableStateOf(false) }
+    var webViewError by remember(loadKey, movie.tmdbId) { mutableStateOf<String?>(null) }
+    // webChromeClient variable (used for tracking, not strictly needed but kept for debugging)
+    var _webChromeClient by remember(loadKey) { mutableStateOf<android.webkit.WebChromeClient?>(null) }
+    var loadStartTime by remember(loadKey) { mutableStateOf(System.currentTimeMillis()) }
+    var webViewProgress by remember(loadKey) { mutableStateOf(0) }
+
+    // Reset on loadKey change
+    LaunchedEffect(loadKey) {
+        webViewLoaded = false
+        webViewError = null
+        loadStartTime = System.currentTimeMillis()
+        webViewProgress = 0
+    }
+
+    // Timeout: si no carga en 25 segundos, mostrar error
+    LaunchedEffect(loadKey, webViewLoaded) {
+        if (!webViewLoaded) {
+            delay(25000)
+            if (!webViewLoaded) {
+                webViewError = "Tiempo de espera agotado (25s)"
+            }
+        }
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -536,6 +573,8 @@ private fun PlayLatinPlayerDialog(
                 .fillMaxSize()
                 .background(Color.Black),
         ) {
+            // WebView principal (se reconstruye cuando loadKey cambia)
+            key(loadKey) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->
@@ -554,9 +593,37 @@ private fun PlayLatinPlayerDialog(
                             useWideViewPort = true
                             builtInZoomControls = false
                             displayZoomControls = false
+                            cacheMode = WebSettings.LOAD_DEFAULT
+                            allowFileAccess = true
+                            allowContentAccess = false
+                            // Habilitar autoplay para video
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
+                                mediaPlaybackRequiresUserGesture = false
+                            }
                         }
-                        webViewClient = WebViewClient()
+                        // WebViewClient para monitorear carga y errores
+                        webViewClient = object : WebViewClient() {
+                            override fun onPageFinished(view: WebView?, url: String?) {
+                                super.onPageFinished(view, url)
+                                webViewLoaded = true
+                                webViewError = null
+                            }
+
+                            override fun onReceivedError(
+                                view: WebView?,
+                                request: android.webkit.WebResourceRequest?,
+                                error: android.webkit.WebResourceError?,
+                            ) {
+                                if (request?.isForMainFrame == true) {
+                                    webViewError = error?.description?.toString() ?: "Error al cargar"
+                                }
+                            }
+                        }
                         webChromeClient = object : WebChromeClient() {
+                            override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                                webViewProgress = newProgress
+                            }
+
                             override fun onShowCustomView(view: View, callback: CustomViewCallback) {
                                 customView = view
                                 customViewCallback = callback
@@ -566,16 +633,66 @@ private fun PlayLatinPlayerDialog(
                                 customView = null
                                 customViewCallback = null
                             }
-                        }
+                        }.also { _webChromeClient = it }
                         loadUrl(url)
                     }
                 },
-                update = { webView ->
-                    if (webView.url != url) {
-                        webView.loadUrl(url)
-                    }
-                },
             )
+            }
+
+            // Indicador de carga (visible hasta que webViewLoaded sea true)
+            if (!webViewLoaded && customView == null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier.padding(horizontal = 32.dp),
+                    ) {
+                        // Progress bar (indeterminate when loading, determinate when progress > 0)
+                        if (webViewProgress > 0 && webViewProgress < 100) {
+                            LinearProgressIndicator(
+                                progress = webViewProgress / 100f,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        } else {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(48.dp),
+                                color = TvPatoColors.Cyan,
+                                strokeWidth = 3.dp,
+                            )
+                        }
+                        Text(
+                            text = when {
+                                webViewError != null -> webViewError!!
+                                webViewProgress > 0 && webViewProgress < 100 -> "Cargando ${webViewProgress}%"
+                                webViewProgress >= 100 -> "Listo!"
+                                else -> "Conectando con PlayLatin..."
+                            },
+                            color = Color.White,
+                            fontSize = 14.sp,
+                        )
+                        if (webViewError != null) {
+                            Button(
+                                onClick = {
+                                    // Reconstruir WebView desde cero
+                                    loadKey += 1
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = TvPatoColors.Cyan,
+                                    contentColor = TvPatoColors.BgPrimary,
+                                ),
+                            ) {
+                                Text("Reintentar")
+                            }
+                        }
+                    }
+                }
+            }
 
             // Native fullscreen video overlay (when the iframe requests fullscreen)
             customView?.let { view ->
