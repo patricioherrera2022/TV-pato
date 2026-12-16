@@ -31,6 +31,7 @@ import coil.compose.AsyncImage
 import com.tvpato.tv.MainUiState
 import com.tvpato.tv.MainViewModel
 import com.tvpato.tv.R
+import com.tvpato.tv.data.AppSection
 import com.tvpato.tv.data.Channel
 import com.tvpato.tv.data.ChannelEpg
 import com.tvpato.tv.data.ParentalControl
@@ -116,8 +117,39 @@ fun MobileHomeScreen(
             }
         }
 
+        // Region + Películas Pills (Películas right after Argentina)
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            items(RegionTab.entries) { tab ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    MobilePill(
+                        label = tab.label,
+                        selected = state.activeSection == AppSection.LIVE && state.region == tab,
+                        onClick = { viewModel.selectRegion(tab) },
+                    )
+                    if (tab == RegionTab.AR) {
+                        MobilePill(
+                            label = "Películas",
+                            selected = state.activeSection == AppSection.MOVIES,
+                            onClick = viewModel::openMoviesSection,
+                        )
+                    }
+                }
+            }
+        }
+
+        if (state.activeSection == AppSection.MOVIES) {
+            MoviesCatalogView(
+                state = state,
+                viewModel = viewModel,
+                isTv = false,
+                modifier = Modifier.weight(1f),
+            )
+        } else {
         // Sticky Top ExoPlayer on Mobile
-        Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+        Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
             NativeTvPlayer(
                 channel = state.activeChannel,
                 epg = state.getEpgFor(state.activeChannel),
@@ -151,20 +183,6 @@ fun MobileHomeScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             )
-        }
-
-        // Region + Category Chips
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            items(RegionTab.entries) { tab ->
-                MobilePill(
-                    label = tab.label,
-                    selected = state.region == tab,
-                    onClick = { viewModel.selectRegion(tab) },
-                )
-            }
         }
 
         LazyRow(
@@ -216,6 +234,7 @@ fun MobileHomeScreen(
                 }
             }
         }
+        }
 
         // Thumb-friendly Android Bottom Navigation Bar
         Row(
@@ -231,27 +250,29 @@ fun MobileHomeScreen(
             MobileBottomTab(
                 icon = Icons.Default.LiveTv,
                 label = "En Vivo",
-                active = state.selectedCategory != "Favoritos" && !searchOpen,
+                active = state.activeSection == AppSection.LIVE && state.selectedCategory != "Favoritos" && !searchOpen,
                 onClick = {
                     searchOpen = false
+                    viewModel.openLiveSection()
                     viewModel.selectCategory("Todos")
                 },
             )
             MobileBottomTab(
-                icon = Icons.Default.Public,
-                label = "Argentina",
-                active = state.region == RegionTab.AR,
+                icon = Icons.Default.Movie,
+                label = "Películas",
+                active = state.activeSection == AppSection.MOVIES,
                 onClick = {
                     searchOpen = false
-                    viewModel.selectRegion(RegionTab.AR)
+                    viewModel.openMoviesSection()
                 },
             )
             MobileBottomTab(
                 icon = Icons.Default.Favorite,
                 label = "Favoritos",
-                active = state.selectedCategory == "Favoritos",
+                active = state.activeSection == AppSection.LIVE && state.selectedCategory == "Favoritos",
                 onClick = {
                     searchOpen = false
+                    viewModel.openLiveSection()
                     viewModel.selectCategory("Favoritos")
                 },
             )

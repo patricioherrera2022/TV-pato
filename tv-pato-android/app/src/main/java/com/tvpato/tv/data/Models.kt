@@ -78,3 +78,50 @@ data class AppUpdateInfo(
     val changelog: String,
     val forceUpdate: Boolean = false,
 )
+
+enum class AppSection {
+    LIVE,
+    MOVIES,
+}
+
+data class MovieGenre(val id: Int?, val name: String)
+
+val MOVIE_GENRES = listOf(
+    MovieGenre(null, "Tendencias"),
+    MovieGenre(28, "Acción"),
+    MovieGenre(12, "Aventura"),
+    MovieGenre(16, "Animación"),
+    MovieGenre(35, "Comedia"),
+    MovieGenre(80, "Crimen"),
+    MovieGenre(99, "Documental"),
+    MovieGenre(18, "Drama"),
+    MovieGenre(10751, "Familia"),
+    MovieGenre(14, "Fantasía"),
+    MovieGenre(27, "Terror"),
+    MovieGenre(10749, "Romance"),
+    MovieGenre(878, "Ciencia Ficción"),
+    MovieGenre(53, "Suspenso"),
+)
+
+data class WatchProviderInfo(
+    val name: String,
+    val logoUrl: String?,
+    val link: String?,
+)
+
+data class MovieItem(
+    val id: String,
+    val tmdbId: Int? = null,
+    val title: String,
+    val year: String = "",
+    val overview: String = "",
+    val posterUrl: String? = null,
+    val backdropUrl: String? = null,
+    val rating: Double? = null,
+    val runtimeMinutes: Int? = null,
+    val genres: List<String> = emptyList(),
+    val cast: List<String> = emptyList(),
+    val trailerKey: String? = null,
+    val streamUrl: String? = null,
+    val watchProviders: List<WatchProviderInfo> = emptyList(),
+)

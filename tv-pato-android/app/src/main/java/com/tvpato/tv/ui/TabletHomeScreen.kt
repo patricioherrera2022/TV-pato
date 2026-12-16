@@ -30,6 +30,7 @@ import coil.compose.AsyncImage
 import com.tvpato.tv.MainUiState
 import com.tvpato.tv.MainViewModel
 import com.tvpato.tv.R
+import com.tvpato.tv.data.AppSection
 import com.tvpato.tv.data.ParentalControl
 import com.tvpato.tv.data.RegionTab
 import com.tvpato.tv.player.NativeTvPlayer
@@ -99,21 +100,41 @@ fun TabletHomeScreen(
                 modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
             ) {
                 items(RegionTab.entries) { tab ->
-                    val active = state.region == tab
-                    Box(
-                        modifier = Modifier
-                            .tvFocusRing(RoundedCornerShape(50))
-                            .clip(RoundedCornerShape(50))
-                            .background(if (active) TvPatoColors.Cyan else TvPatoColors.BgElevated)
-                            .clickable { viewModel.selectRegion(tab) }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                    ) {
-                        Text(
-                            text = tab.label,
-                            color = if (active) TvPatoColors.BgPrimary else Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
+                    val active = state.activeSection == AppSection.LIVE && state.region == tab
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .tvFocusRing(RoundedCornerShape(50))
+                                .clip(RoundedCornerShape(50))
+                                .background(if (active) TvPatoColors.Cyan else TvPatoColors.BgElevated)
+                                .clickable { viewModel.selectRegion(tab) }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                text = tab.label,
+                                color = if (active) TvPatoColors.BgPrimary else Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        if (tab == RegionTab.AR) {
+                            val moviesActive = state.activeSection == AppSection.MOVIES
+                            Box(
+                                modifier = Modifier
+                                    .tvFocusRing(RoundedCornerShape(50))
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (moviesActive) TvPatoColors.Gold else TvPatoColors.BgElevated)
+                                    .clickable { viewModel.openMoviesSection() }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    text = "Películas",
+                                    color = if (moviesActive) TvPatoColors.BgPrimary else Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -132,8 +153,15 @@ fun TabletHomeScreen(
             }
         }
 
-        // Split Pane in Landscape, Stacked in Portrait so names never squeeze
-        if (isLandscape) {
+        // Movies View or Split/Stacked Live TV View
+        if (state.activeSection == AppSection.MOVIES) {
+            MoviesCatalogView(
+                state = state,
+                viewModel = viewModel,
+                isTv = false,
+                modifier = Modifier.weight(1f).padding(top = 8.dp),
+            )
+        } else if (isLandscape) {
         Row(
             modifier = Modifier
                 .fillMaxSize()

@@ -16,6 +16,14 @@ data class MainUiState(
     val selectedDevice: DeviceProfile? = null,
     val showDevicePicker: Boolean = false,
     val tvLayoutStyle: TvLayoutStyle = TvLayoutStyle.GUIDE_3COL,
+    val activeSection: AppSection = AppSection.LIVE,
+    val movies: List<MovieItem> = emptyList(),
+    val selectedMovieGenreId: Int? = null,
+    val movieSearchQuery: String = "",
+    val moviesLoading: Boolean = false,
+    val moviesError: String? = null,
+    val selectedMovie: MovieItem? = null,
+    val movieDetailLoading: Boolean = false,
     val user: AuthUser? = null,
     val authLoading: Boolean = false,
     val authError: String? = null,
@@ -177,6 +185,66 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(tvLayoutStyle = style) }
     }
 
+    fun openMoviesSection() {
+        _uiState.update { it.copy(activeSection = AppSection.MOVIES) }
+        if (_uiState.value.movies.isEmpty() && !_uiState.value.moviesLoading) {
+            loadMovies()
+        }
+    }
+
+    fun openLiveSection() {
+        _uiState.update { it.copy(activeSection = AppSection.LIVE, selectedMovie = null) }
+    }
+
+    fun selectMovieGenre(genreId: Int?) {
+        _uiState.update { it.copy(selectedMovieGenreId = genreId, movieSearchQuery = "") }
+        loadMovies(genreId = genreId, query = "")
+    }
+
+    fun setMovieSearchQuery(query: String) {
+        _uiState.update { it.copy(movieSearchQuery = query) }
+        loadMovies(genreId = _uiState.value.selectedMovieGenreId, query = query)
+    }
+
+    fun loadMovies(
+        genreId: Int? = _uiState.value.selectedMovieGenreId,
+        query: String = _uiState.value.movieSearchQuery,
+    ) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(moviesLoading = true, moviesError = null) }
+            api.fetchMovies(genreId = genreId, query = query)
+                .onSuccess { list ->
+                    _uiState.update { it.copy(movies = list, moviesLoading = false, moviesError = null) }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            moviesLoading = false,
+                            moviesError = err.message ?: "No se pudo cargar la cartelera TMDB",
+                        )
+                    }
+                }
+        }
+    }
+
+    fun openMovieDetail(movie: MovieItem) {
+        _uiState.update { it.copy(selectedMovie = movie, movieDetailLoading = true) }
+        viewModelScope.launch {
+            val full = api.fetchMovieDetail(movie)
+            _uiState.update { state ->
+                if (state.selectedMovie?.id == movie.id) {
+                    state.copy(selectedMovie = full, movieDetailLoading = false)
+                } else {
+                    state
+                }
+            }
+        }
+    }
+
+    fun closeMovieDetail() {
+        _uiState.update { it.copy(selectedMovie = null, movieDetailLoading = false) }
+    }
+
     fun dismissSplash() {
         _uiState.update { it.copy(showSplash = false) }
     }
@@ -255,7 +323,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectRegion(region: RegionTab) {
-        _uiState.update { it.copy(region = region, selectedCategory = "Todos", searchQuery = "") }
+        _uiState.update {
+            it.copy(
+                activeSection = AppSection.LIVE,
+                selectedMovie = null,
+                region = region,
+                selectedCategory = "Todos",
+                searchQuery = "",
+            )
+        }
         loadRegion(region)
     }
 

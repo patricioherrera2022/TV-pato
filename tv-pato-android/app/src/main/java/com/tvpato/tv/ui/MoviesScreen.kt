@@ -1,0 +1,481 @@
+package com.tvpato.tv.ui
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import coil.compose.AsyncImage
+import com.tvpato.tv.MainUiState
+import com.tvpato.tv.MainViewModel
+import com.tvpato.tv.data.MOVIE_GENRES
+import com.tvpato.tv.data.MovieItem
+
+@Composable
+fun MoviesCatalogView(
+    state: MainUiState,
+    viewModel: MainViewModel,
+    isTv: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val imageLoader = rememberTvPatoImageLoader()
+    var searchText by remember(state.movieSearchQuery) { mutableStateOf(state.movieSearchQuery) }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = if (isTv) 4.dp else 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        // Header + Search Row
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(Icons.Default.Movie, contentDescription = null, tint = TvPatoColors.Cyan, modifier = Modifier.size(22.dp))
+                Text(
+                    text = "Películas",
+                    color = Color.White,
+                    fontSize = if (isTv) 20.sp else 18.sp,
+                    fontWeight = FontWeight.Black,
+                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(TvPatoColors.Cyan.copy(alpha = 0.16f))
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                ) {
+                    Text("TMDB AR", color = TvPatoColors.Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            if (!isTv) {
+                OutlinedTextField(
+                    value = searchText,
+                    onValueChange = { searchText = it },
+                    placeholder = { Text("Buscar película...", fontSize = 12.sp) },
+                    singleLine = true,
+                    trailingIcon = {
+                        IconButton(onClick = { viewModel.setMovieSearchQuery(searchText) }) {
+                            Icon(Icons.Default.Search, contentDescription = "Buscar", tint = TvPatoColors.Cyan)
+                        }
+                    },
+                    modifier = Modifier.width(190.dp),
+                )
+            }
+        }
+
+        // Genre Filter Chips
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(MOVIE_GENRES) { genre ->
+                val selected = state.selectedMovieGenreId == genre.id && state.movieSearchQuery.isBlank()
+                Box(
+                    modifier = Modifier
+                        .tvFocusRing(RoundedCornerShape(50))
+                        .clip(RoundedCornerShape(50))
+                        .background(if (selected) TvPatoColors.Cyan else TvPatoColors.BgSurface)
+                        .border(1.dp, if (selected) TvPatoColors.Cyan else TvPatoColors.Border, RoundedCornerShape(50))
+                        .clickable { viewModel.selectMovieGenre(genre.id) }
+                        .padding(horizontal = 13.dp, vertical = 7.dp),
+                ) {
+                    Text(
+                        text = genre.name,
+                        color = if (selected) TvPatoColors.BgPrimary else Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
+
+        // Content Grid
+        when {
+            state.moviesLoading -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = TvPatoColors.Cyan)
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text("Cargando cartelera de películas...", color = TvPatoColors.TextSecondary, fontSize = 13.sp)
+                    }
+                }
+            }
+            !state.moviesError.isNullOrBlank() -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(TvPatoColors.BgSurface)
+                            .border(1.dp, TvPatoColors.Border, RoundedCornerShape(16.dp))
+                            .padding(20.dp),
+                    ) {
+                        Icon(Icons.Default.MovieFilter, contentDescription = null, tint = TvPatoColors.Gold, modifier = Modifier.size(36.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(state.moviesError, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            "Verificá que TMDB_API_KEY esté configurada en Vercel.",
+                            color = TvPatoColors.TextSecondary,
+                            fontSize = 12.sp,
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Button(
+                            onClick = { viewModel.loadMovies() },
+                            colors = ButtonDefaults.buttonColors(containerColor = TvPatoColors.Cyan, contentColor = TvPatoColors.BgPrimary),
+                        ) {
+                            Text("Reintentar", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+            else -> {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = if (isTv) 148.dp else 118.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(bottom = 24.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    items(state.movies, key = { it.id }) { movie ->
+                        MoviePosterCard(
+                            movie = movie,
+                            imageLoader = imageLoader,
+                            onClick = { viewModel.openMovieDetail(movie) },
+                        )
+                    }
+
+                    // Mandatory TMDB Attribution Footer
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Text(
+                            text = "TMDB · This product uses the TMDB API but is not endorsed or certified by TMDB.",
+                            color = TvPatoColors.TextSecondary.copy(alpha = 0.7f),
+                            fontSize = 10.sp,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // Native Movie Detail Modal
+    val selected = state.selectedMovie
+    if (selected != null) {
+        MovieDetailDialog(
+            movie = selected,
+            loading = state.movieDetailLoading,
+            onDismiss = viewModel::closeMovieDetail,
+        )
+    }
+}
+
+@Composable
+private fun MoviePosterCard(
+    movie: MovieItem,
+    imageLoader: coil.ImageLoader,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .tvFocusRing(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .background(TvPatoColors.BgSurface)
+            .border(1.dp, TvPatoColors.Border, RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .background(Color(0xFF0A101E)),
+        ) {
+            if (!movie.posterUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = movie.posterUrl,
+                    imageLoader = imageLoader,
+                    contentDescription = movie.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Movie, contentDescription = null, tint = TvPatoColors.Cyan, modifier = Modifier.size(36.dp))
+                }
+            }
+
+            // Rating pill
+            movie.rating?.let { r ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0xCC060911))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    Icon(Icons.Default.Star, contentDescription = null, tint = TvPatoColors.Gold, modifier = Modifier.size(12.dp))
+                    Text(
+                        text = String.format("%.1f", r),
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+            }
+        }
+
+        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp)) {
+            Text(
+                text = movie.title,
+                color = Color.White,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (movie.year.isNotBlank()) {
+                Text(
+                    text = movie.year,
+                    color = TvPatoColors.TextSecondary,
+                    fontSize = 10.sp,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MovieDetailDialog(
+    movie: MovieItem,
+    loading: Boolean,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val imageLoader = rememberTvPatoImageLoader()
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .widthIn(max = 760.dp)
+                .fillMaxHeight(0.86f)
+                .clip(RoundedCornerShape(22.dp))
+                .background(TvPatoColors.BgSurface)
+                .border(1.dp, TvPatoColors.Cyan.copy(alpha = 0.4f), RoundedCornerShape(22.dp))
+                .verticalScroll(rememberScrollState()),
+        ) {
+            // Backdrop header
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(200.dp)
+                    .background(Color(0xFF060911)),
+            ) {
+                val imgUrl = movie.backdropUrl ?: movie.posterUrl
+                if (!imgUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = imgUrl,
+                        imageLoader = imageLoader,
+                        contentDescription = movie.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0x44060911), TvPatoColors.BgSurface),
+                            ),
+                        ),
+                )
+
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(10.dp)
+                        .tvFocusRing(RoundedCornerShape(50))
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0xBB060911)),
+                ) {
+                    Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Color.White)
+                }
+
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                ) {
+                    Text(
+                        text = movie.title,
+                        color = Color.White,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Black,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        if (movie.year.isNotBlank()) {
+                            Text(movie.year, color = TvPatoColors.TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                        movie.runtimeMinutes?.let {
+                            Text("${it} min", color = TvPatoColors.TextSecondary, fontSize = 12.sp)
+                        }
+                        movie.rating?.let { r ->
+                            Text("★ ${String.format("%.1f", r)}", color = TvPatoColors.Gold, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (movie.genres.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(movie.genres) { g ->
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(TvPatoColors.BgElevated)
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                            ) {
+                                Text(g, color = TvPatoColors.Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+
+                if (movie.overview.isNotBlank()) {
+                    Text(
+                        text = movie.overview,
+                        color = TvPatoColors.TextPrimary,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                    )
+                }
+
+                if (movie.cast.isNotEmpty()) {
+                    Text(
+                        text = "Reparto: ${movie.cast.joinToString(", ")}",
+                        color = TvPatoColors.TextSecondary,
+                        fontSize = 12.sp,
+                    )
+                }
+
+                if (loading) {
+                    LinearProgressIndicator(color = TvPatoColors.Cyan, modifier = Modifier.fillMaxWidth())
+                }
+
+                // Actions: Trailer + Close
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    movie.trailerKey?.let { key ->
+                        Button(
+                            onClick = {
+                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$key"))
+                                runCatching { context.startActivity(intent) }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = TvPatoColors.RedLive, contentColor = Color.White),
+                            modifier = Modifier.tvFocusRing(RoundedCornerShape(12.dp)),
+                        ) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Ver Tráiler", fontWeight = FontWeight.ExtraBold)
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.tvFocusRing(RoundedCornerShape(12.dp)),
+                    ) {
+                        Text("Volver", color = Color.White)
+                    }
+                }
+
+                // Watch Providers AR
+                if (movie.watchProviders.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Dónde ver en Argentina",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(movie.watchProviders) { prov ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier
+                                        .tvFocusRing(RoundedCornerShape(10.dp))
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(TvPatoColors.BgElevated)
+                                        .border(1.dp, TvPatoColors.Border, RoundedCornerShape(10.dp))
+                                        .clickable {
+                                            prov.link?.let { url ->
+                                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                                            }
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                ) {
+                                    if (!prov.logoUrl.isNullOrBlank()) {
+                                        AsyncImage(
+                                            model = prov.logoUrl,
+                                            imageLoader = imageLoader,
+                                            contentDescription = prov.name,
+                                            modifier = Modifier.size(22.dp).clip(RoundedCornerShape(5.dp)),
+                                        )
+                                    }
+                                    Text(prov.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -37,6 +37,7 @@ import coil.compose.AsyncImage
 import com.tvpato.tv.MainUiState
 import com.tvpato.tv.MainViewModel
 import com.tvpato.tv.R
+import com.tvpato.tv.data.AppSection
 import com.tvpato.tv.data.Channel
 import com.tvpato.tv.data.ParentalControl
 import com.tvpato.tv.data.RegionTab
@@ -173,13 +174,27 @@ fun FireTvHomeScreen(
                         )
                     }
                     items(RegionTab.entries) { tab ->
-                        TvTopPill(
-                            label = tab.label,
-                            icon = null,
-                            selected = state.region == tab,
-                            accent = TvPatoColors.Cyan,
-                            onClick = { viewModel.selectRegion(tab) },
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            TvTopPill(
+                                label = tab.label,
+                                icon = null,
+                                selected = state.activeSection == AppSection.LIVE && state.region == tab,
+                                accent = TvPatoColors.Cyan,
+                                onClick = { viewModel.selectRegion(tab) },
+                            )
+                            if (tab == RegionTab.AR) {
+                                TvTopPill(
+                                    label = "Películas",
+                                    icon = Icons.Default.Movie,
+                                    selected = state.activeSection == AppSection.MOVIES,
+                                    accent = TvPatoColors.Gold,
+                                    onClick = viewModel::openMoviesSection,
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -221,7 +236,14 @@ fun FireTvHomeScreen(
             Spacer(modifier = Modifier.height(14.dp))
 
             // Main Content Area
-            if (state.loadingCatalog) {
+            if (state.activeSection == AppSection.MOVIES) {
+                MoviesCatalogView(
+                    state = state,
+                    viewModel = viewModel,
+                    isTv = true,
+                    modifier = Modifier.weight(1f),
+                )
+            } else if (state.loadingCatalog) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         CircularProgressIndicator(color = TvPatoColors.Cyan, strokeWidth = 3.dp)
