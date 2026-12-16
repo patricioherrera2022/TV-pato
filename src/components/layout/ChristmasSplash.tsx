@@ -31,8 +31,8 @@ export function ChristmasSplash() {
       // Ignore storage errors in restricted WebViews
     }
 
-    const fadeTimer = setTimeout(() => setFading(true), 2300);
-    const hideTimer = setTimeout(() => setVisible(false), 2800);
+    const fadeTimer = setTimeout(() => setFading(true), 4200);
+    const hideTimer = setTimeout(() => setVisible(false), 4750);
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Enter" || e.key === " " || e.key === "Escape") {

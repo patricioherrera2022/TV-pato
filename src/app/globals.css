@@ -92,7 +92,7 @@ body {
 }
 
 .animate-splash-zoom {
-  animation: splash-zoom 2.6s ease-out forwards;
+  animation: splash-zoom 4.6s ease-out forwards;
 }
 
 @keyframes splash-progress {
@@ -111,7 +111,7 @@ body {
 }
 
 .animate-splash-progress {
-  animation: splash-progress 2.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: splash-progress 4.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 /* Amazon Fire TV Stick / Android TV 10-foot UI & D-Pad Focus */
