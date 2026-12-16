@@ -69,6 +69,7 @@ export function VodPlayerModal({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const hlsRef = useRef<Hls | null>(null);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const overlayHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [volume, setVolume] = useLocalStorage<number>("tvpato_volume_v1", 0.85);
   const [muted, setMuted] = useState(false);
@@ -89,7 +90,9 @@ export function VodPlayerModal({
   const [subtitleUrl, setSubtitleUrl] = useState<string | null>(null);
   const [subtitlesEnabled, setSubtitlesEnabled] = useState(true);
   const [iframeLoaded, setIframeLoaded] = useState(false);
+  const [showOverlay, setShowOverlay] = useState(true);
 
+  // Handle subtitle file upload
   const handleSubtitleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -107,6 +110,36 @@ export function VodPlayerModal({
       if (subtitleUrl) URL.revokeObjectURL(subtitleUrl);
     };
   }, [subtitleUrl]);
+
+  // Auto-hide overlay for iframe player after 5 seconds
+  useEffect(() => {
+    if (iframeLoaded && showOverlay) {
+      overlayHideTimerRef.current = setTimeout(() => {
+        setShowOverlay(false);
+      }, 5000);
+    }
+    return () => {
+      if (overlayHideTimerRef.current) clearTimeout(overlayHideTimerRef.current);
+    };
+  }, [iframeLoaded, showOverlay]);
+
+  // Re-show overlay on mouse move or click
+  useEffect(() => {
+    if (!iframeLoaded) return;
+    const handleMove = () => {
+      setShowOverlay(true);
+      if (overlayHideTimerRef.current) clearTimeout(overlayHideTimerRef.current);
+      overlayHideTimerRef.current = setTimeout(() => {
+        setShowOverlay(false);
+      }, 4000);
+    };
+    containerRef.current?.addEventListener("mousemove", handleMove);
+    containerRef.current?.addEventListener("click", handleMove);
+    return () => {
+      containerRef.current?.removeEventListener("mousemove", handleMove);
+      containerRef.current?.removeEventListener("click", handleMove);
+    };
+  }, [iframeLoaded]);
 
   const revealControls = useCallback(() => {
     setShowControls(true);
@@ -126,6 +159,8 @@ export function VodPlayerModal({
     setActiveLabel(null);
     setError(null);
     setIframeLoaded(false);
+    setShowOverlay(true);
+    if (overlayHideTimerRef.current) clearTimeout(overlayHideTimerRef.current);
   }, [movie]);
 
   useEffect(() => {
@@ -353,7 +388,7 @@ export function VodPlayerModal({
         className="fixed inset-0 z-50 flex flex-col bg-black"
       >
         <iframe
-          src={`https://playlatinsrc.co/movie/${playLatinId}`}
+          src={`https://playlatinsrc.co/movie/${playLatinId}?language=es-LA&quality=best`}
           title={movie.title}
           allowFullScreen
           allow="autoplay; fullscreen; picture-in-picture"
@@ -370,8 +405,10 @@ export function VodPlayerModal({
           </div>
         )}
 
-        {/* Top Bar (pointer-events-none so the iframe's own controls stay clickable) */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-3 bg-gradient-to-b from-black/90 via-black/50 to-transparent px-5 py-4">
+        {/* Top Bar (auto-hides after 4s, re-shown on mouse move) */}
+        <div
+          className={`pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-3 px-5 py-4 transition-opacity duration-300 ${showOverlay ? "opacity-100" : "opacity-0"}`}
+        >
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
@@ -404,6 +441,15 @@ export function VodPlayerModal({
             )}
           </button>
         </div>
+
+        {/* Bottom hint (only shown briefly after load or mouse move) */}
+        {showOverlay && iframeLoaded && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center pb-4">
+            <p className="rounded-full bg-black/50 px-3 py-1 text-xs font-medium text-slate-300">
+              Mueve el mouse para mostrar controles
+            </p>
+          </div>
+        )}
       </div>
     );
   }

@@ -520,7 +520,7 @@ private fun PlayLatinPlayerDialog(
     movie: MovieItem,
     onDismiss: () -> Unit,
 ) {
-    val url = "https://playlatinsrc.co/movie/${movie.tmdbId}"
+    val url = "https://playlatinsrc.co/movie/${movie.tmdbId}?language=es-LA&quality=best"
     var customView by remember { mutableStateOf<View?>(null) }
     var customViewCallback by remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
 
