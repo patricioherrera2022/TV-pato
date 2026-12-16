@@ -2,6 +2,7 @@ package com.tvpato.tv.ui
 
 import android.content.Intent
 import android.net.Uri
+import android.view.KeyEvent as AndroidKeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
@@ -34,6 +35,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -542,6 +546,29 @@ private fun PlayLatinPlayerDialog(
     var _webChromeClient by remember(loadKey) { mutableStateOf<android.webkit.WebChromeClient?>(null) }
     var loadStartTime by remember(loadKey) { mutableStateOf(System.currentTimeMillis()) }
     var webViewProgress by remember(loadKey) { mutableStateOf(0) }
+    var webViewRef by remember(loadKey) { mutableStateOf<WebView?>(null) }
+    var showTvControls by remember { mutableStateOf(true) }
+    var controlsBump by remember { mutableIntStateOf(0) }
+
+    fun evalVideoJs(js: String) {
+        webViewRef?.evaluateJavascript(js, null)
+    }
+
+    fun toggleVideoPlayback() {
+        evalVideoJs("(function(){var v=document.querySelector('video');if(v){if(v.paused){v.play();}else{v.pause();}}})();")
+    }
+
+    fun seekVideoBy(deltaSec: Int) {
+        evalVideoJs("(function(){var v=document.querySelector('video');if(v){v.currentTime=Math.max(0,(v.currentTime||0)+($deltaSec));}})();")
+    }
+
+    // Auto-hide Smart TV remote overlay bar after 5s of inactivity
+    LaunchedEffect(showTvControls, controlsBump, webViewLoaded) {
+        if (showTvControls && webViewLoaded && webViewError == null) {
+            delay(5000)
+            showTvControls = false
+        }
+    }
 
     // Reset on loadKey change
     LaunchedEffect(loadKey) {
@@ -562,7 +589,15 @@ private fun PlayLatinPlayerDialog(
     }
 
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            if (customView != null) {
+                customViewCallback?.onCustomViewHidden()
+                customView = null
+                customViewCallback = null
+            } else {
+                onDismiss()
+            }
+        },
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             decorFitsSystemWindows = false,
@@ -571,7 +606,53 @@ private fun PlayLatinPlayerDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black),
+                .background(Color.Black)
+                .onPreviewKeyEvent { keyEvent ->
+                    if (keyEvent.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    val code = keyEvent.nativeKeyEvent.keyCode
+                    when (code) {
+                        AndroidKeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+                        AndroidKeyEvent.KEYCODE_MEDIA_PLAY,
+                        AndroidKeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                            toggleVideoPlayback()
+                            showTvControls = true
+                            controlsBump++
+                            true
+                        }
+                        AndroidKeyEvent.KEYCODE_MEDIA_REWIND -> {
+                            seekVideoBy(-10)
+                            showTvControls = true
+                            controlsBump++
+                            true
+                        }
+                        AndroidKeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
+                            seekVideoBy(10)
+                            showTvControls = true
+                            controlsBump++
+                            true
+                        }
+                        AndroidKeyEvent.KEYCODE_DPAD_UP,
+                        AndroidKeyEvent.KEYCODE_DPAD_DOWN,
+                        AndroidKeyEvent.KEYCODE_DPAD_LEFT,
+                        AndroidKeyEvent.KEYCODE_DPAD_RIGHT,
+                        AndroidKeyEvent.KEYCODE_MENU -> {
+                            showTvControls = true
+                            controlsBump++
+                            false
+                        }
+                        AndroidKeyEvent.KEYCODE_BACK -> {
+                            if (customView != null) {
+                                customViewCallback?.onCustomViewHidden()
+                                customView = null
+                                customViewCallback = null
+                                true
+                            } else {
+                                false
+                            }
+                        }
+                        else -> false
+                    }
+                },
         ) {
             // WebView principal (se reconstruye cuando loadKey cambia)
             key(loadKey) {
@@ -579,6 +660,9 @@ private fun PlayLatinPlayerDialog(
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->
                     WebView(ctx).apply {
+                        webViewRef = this
+                        isFocusable = true
+                        isFocusableInTouchMode = true
                         layoutParams = FrameLayout.LayoutParams(
                             FrameLayout.LayoutParams.MATCH_PARENT,
                             FrameLayout.LayoutParams.MATCH_PARENT,
@@ -656,7 +740,9 @@ private fun PlayLatinPlayerDialog(
                         // Progress bar (indeterminate when loading, determinate when progress > 0)
                         if (webViewProgress > 0 && webViewProgress < 100) {
                             LinearProgressIndicator(
-                                progress = webViewProgress / 100f,
+                                progress = { webViewProgress / 100f },
+                                color = TvPatoColors.Cyan,
+                                trackColor = TvPatoColors.BgElevated,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         } else {
@@ -686,8 +772,9 @@ private fun PlayLatinPlayerDialog(
                                     containerColor = TvPatoColors.Cyan,
                                     contentColor = TvPatoColors.BgPrimary,
                                 ),
+                                modifier = Modifier.tvFocusRing(RoundedCornerShape(12.dp)),
                             ) {
-                                Text("Reintentar")
+                                Text("Reintentar", fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -721,21 +808,100 @@ private fun PlayLatinPlayerDialog(
                 )
             }
 
-            // Close button (hidden while native fullscreen video is active)
-            if (customView == null) {
-                IconButton(
-                    onClick = {
-                        customViewCallback?.onCustomViewHidden()
-                        onDismiss()
-                    },
+            // Smart TV / Fire TV Remote Control Overlay Bar (D-Pad accessible)
+            if (showTvControls || !webViewLoaded) {
+                Row(
                     modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(12.dp)
-                        .tvFocusRing(RoundedCornerShape(50))
-                        .clip(RoundedCornerShape(50))
-                        .background(Color(0xBB060911)),
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0xDD060911), Color.Transparent),
+                            ),
+                        )
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Icon(Icons.Default.Close, contentDescription = "Cerrar reproductor", tint = Color.White)
+                    Text(
+                        text = movie.title,
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        IconButton(
+                            onClick = {
+                                seekVideoBy(-10)
+                                controlsBump++
+                            },
+                            modifier = Modifier
+                                .tvFocusRing(RoundedCornerShape(50))
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0xCC0D1321)),
+                        ) {
+                            Icon(Icons.Default.Replay10, contentDescription = "Retroceder 10s", tint = Color.White)
+                        }
+
+                        IconButton(
+                            onClick = {
+                                toggleVideoPlayback()
+                                controlsBump++
+                            },
+                            modifier = Modifier
+                                .tvFocusRing(RoundedCornerShape(50))
+                                .clip(RoundedCornerShape(50))
+                                .background(TvPatoColors.Cyan),
+                        ) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = "Play / Pausa", tint = TvPatoColors.BgPrimary)
+                        }
+
+                        IconButton(
+                            onClick = {
+                                seekVideoBy(10)
+                                controlsBump++
+                            },
+                            modifier = Modifier
+                                .tvFocusRing(RoundedCornerShape(50))
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0xCC0D1321)),
+                        ) {
+                            Icon(Icons.Default.Forward10, contentDescription = "Adelantar 10s", tint = Color.White)
+                        }
+
+                        IconButton(
+                            onClick = {
+                                loadKey += 1
+                                controlsBump++
+                            },
+                            modifier = Modifier
+                                .tvFocusRing(RoundedCornerShape(50))
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0xCC0D1321)),
+                        ) {
+                            Icon(Icons.Default.Refresh, contentDescription = "Recargar reproductor", tint = TvPatoColors.Cyan)
+                        }
+
+                        IconButton(
+                            onClick = {
+                                customViewCallback?.onCustomViewHidden()
+                                onDismiss()
+                            },
+                            modifier = Modifier
+                                .tvFocusRing(RoundedCornerShape(50))
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0xCCDC2626)),
+                        ) {
+                            Icon(Icons.Default.Close, contentDescription = "Cerrar reproductor", tint = Color.White)
+                        }
+                    }
                 }
             }
         }
